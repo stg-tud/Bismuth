@@ -1,6 +1,6 @@
 package ex2026calendar.model
 
-class CalendarModelFactory {
+abstract class CalendarModelFactory {
   def createAsRootOfTrust: CalendarModel
 
   def createByJoining(invite: String): CalendarModel

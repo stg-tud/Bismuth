@@ -2,9 +2,9 @@ package ex2026calendar.viewmodel
 
 import scalafx.collections.transformation.SortedBuffer
 import scalafx.scene.layout.GridPane
-import lofi_acl.calendar.model.CalendarModel
-import lofi_acl.calendar.view
-import lofi_acl.calendar.view.InvitationDialogScene
+import ex2026calendar.model.CalendarModel
+import ex2026calendar.view
+//import ex2026calendar.view.InvitationDialogScene
 import scalafx.application.Platform
 import scalafx.scene.control.TextField
 import scalafx.stage.Stage
@@ -28,16 +28,16 @@ class CalendarViewModel(model: CalendarModel) extends GridPane {
     if !isNowFocused then
       nameTextField.text = model.name.get())
 
-  def createInviteButtonPressed(): Unit = {
-    global.execute { () =>
-      val invitation = model.createInvitation
-      Platform.runLater { () =>
-        val scene = InvitationDialogScene(invitation, model)
-        val stage = new Stage()
-        stage.setTitle("Create Invite or Delegate Permissions")
-        stage.scene = scene
-        stage.show()
-      }
-    }
-  }
+//  def createInviteButtonPressed(): Unit = {
+//    global.execute { () =>
+//      val invitation = model.createInvitation
+//      Platform.runLater { () =>
+//        val scene = InvitationDialogScene(invitation, model)
+//        val stage = new Stage()
+//        stage.setTitle("Create Invite or Delegate Permissions")
+//        stage.scene = scene
+//        stage.show()
+//      }
+//    }
+//  }
 }

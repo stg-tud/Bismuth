@@ -3,8 +3,8 @@ package ex2026calendar
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonReader, JsonValueCodec, JsonWriter}
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
 import com.softwaremill.quicklens.deltaModify
-import lofi_acl.calendar.Calendar.{*, given}
-import lofi_acl.permission_pane.SelectorFactory
+import ex2026calendar.Calendar.{*, given}
+//import ex2026lofi_acl.permission_pane.SelectorFactory
 import rdts.base.{Bottom, Decompose, Lattice, LocalUid, Uid}
 import rdts.datatypes.{LastWriterWins, ObserveRemoveMap}
 import rdts.filters.Filter
@@ -20,6 +20,9 @@ case class Calendar(
    events: ObserveRemoveMap[UniqueId, Event], // key = event id
 //   acl: ObserveRemoveMap[id, Role] import crypto. ???
 ) derives Lattice, Bottom, Filter, Decompose {
+  //TODO: lattice merges things, bottom creates empty objects, 
+  // filter remove things we dont want replicated (maybe need to be replace) - do not use it, 
+  // decompose takes delta and decomposes to smaller parts -maybe do not need
 
   def setName(newName: String): Delta =
     this.deltaModify(_.name).using(_.write(newName))

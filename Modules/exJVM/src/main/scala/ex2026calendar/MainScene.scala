@@ -1,9 +1,9 @@
 package ex2026calendar
 
 import javafx.stage.Stage
-import lofi_acl.calendar.model.{CalendarModel, CalendarModelFactory}
-import lofi_acl.calendar.view.CalendarView
-import lofi_acl.calendar.viewmodel.CalendarViewModel
+import ex2026calendar.model.{CalendarModel, CalendarModelFactory}
+import ex2026calendar.view.CalendarView
+import ex2026calendar.viewmodel.CalendarViewModel
 import scalafx.application.Platform
 import scalafx.beans.property.BooleanProperty
 import scalafx.geometry.Pos
