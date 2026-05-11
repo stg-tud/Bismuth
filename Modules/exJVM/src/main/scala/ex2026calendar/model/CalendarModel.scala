@@ -38,9 +38,6 @@ class CalendarModel(
   def setEventTitle(eventId: String, title: String): Unit =
     mutateRdt(_.setEventTitle(eventId, title))
 
-  def setEventLocation(eventId: String, location: String): Unit =
-    mutateRdt(_.setEventLocation(eventId, location))
-
   def setEventNotes(eventId: String, notes: String): Unit =
     mutateRdt(_.setEventNotes(eventId, notes))
 
@@ -53,15 +50,14 @@ class CalendarModel(
   val name: StringProperty = StringProperty(state.name.read)
   val eventIdList: ObservableBuffer[String] = ObservableBuffer.from(state.events.inner.keySet)
   private var eventIdSet: Set[String] = eventIdList.toSet
-  val eventListProperties: AtomicReference[Map[String, (StringProperty, StringProperty, StringProperty, StringProperty, StringProperty)]] =
+  val eventListProperties: AtomicReference[Map[String, (StringProperty, StringProperty, StringProperty, StringProperty)]] =
     AtomicReference(state.events.inner.map { (id, orMapEntry) =>
       val event = orMapEntry.value
       id -> (
-        StringProperty(event.title.read.getOrElse("")),
-        StringProperty(event.start.read.getOrElse("08:00")),
-        StringProperty(event.end.read.getOrElse("09:00")),
-        StringProperty(event.location.read.getOrElse("")),
-        StringProperty(event.notes.read.getOrElse(""))
+        StringProperty(event.title.read),
+        StringProperty(event.start.read),
+        StringProperty(event.end.read),
+        StringProperty(event.notes.read)
       )
     })
 

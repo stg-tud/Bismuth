@@ -59,7 +59,7 @@ import pprint.*
 object BftCalendarApp {
 
   def main(args: Array[String]): Unit = {
-    println("=== Calendar App (debug mode, no GUI / no BFT) ===\n")
+    println("Calendar App\n")
 
     // Example: create a new identity and print its representation
     val identity = IdentityFactory.createNewIdentity
@@ -68,8 +68,8 @@ object BftCalendarApp {
 
     // Optional: you can instantiate a simple calendar model here.
     // For now, just print a progress marker.
-    println("\nProgress: Calendar model not yet implemented (BFT removed).")
-    println("Ready for further debugging.")
+//    println("\nProgress: Calendar model not yet implemented (BFT removed).")
+//    println("Ready for further debugging.")
   }
 
   // Dummy factory to satisfy any remaining references, but not actually used.
