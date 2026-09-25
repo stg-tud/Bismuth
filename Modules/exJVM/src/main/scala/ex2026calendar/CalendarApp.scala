@@ -45,6 +45,8 @@ object CalendarApp {
     }
   }
 
+  // you don't create a private identity for alice and bob bc error mssg should appear only once per running program
+
   def main(args: Array[String]): Unit = {
     print("Calendar\n")
 

@@ -1,13 +1,20 @@
 package ex2026calendar
 
 import Calendar.{*, given}
-
 import rdts.base.{Bottom, Lattice, LocalUid}
 import rdts.datatypes.{LastWriterWins, ObserveRemoveMap}
-import com.softwaremill.quicklens.deltaModify
+import rdts.syntax.deltalens.deltaModify
+//import ex2026calendar.annotations.{ReadAccess, WriteAccess}
 
 import java.util.Base64
 import scala.util.Random
+
+case class VersionVector ()
+
+enum AccessPolicy:
+  case ReadAccess, WriteAccess
+
+case class AuthorizedDelta(delta: Calendar.Delta, policy: AccessPolicy)
 
 case class Event(
                           title: LastWriterWins[String],
@@ -23,11 +30,19 @@ object Event {
 case class Calendar(
                      name: LastWriterWins[String],
                      events: ObserveRemoveMap[String, Event],
-                     //                     acl: ObserveRemoveMap[id, Role]
+                     //acl: ObserveRemoveMap[localUid, Role] -> all of it maybe also ressources...
                    ) derives Lattice, Bottom {
 
-  def setName(newName: String): Delta =
+  //define case class policy or sth
+  // where delta might be a type element
+  // if u use class itd be easier so you dont have to use tuple everytime
+  //  def setName(newName: String): (name: Delta, sthelse: String) =
+  //    (this.deltaModify(_.name).using(_.write(newName)), "None")
+  def setName(newName: String)(using localUid: LocalUid): Delta =
     this.deltaModify(_.name).using(_.write(newName))
+
+  def setName(newName: String): AuthorizedDelta =
+    AuthorizedDelta(this.deltaModify(_.name).using(_.write(newName)), AccessPolicy.WriteAccess)
 
   def addEvent(title: String, start: String, end: String, notes: String)(using localUid: LocalUid): Delta ={
     val key = randomIdentifier
@@ -78,6 +93,11 @@ case class Calendar(
         case None => ???
       }
     }
+
+  def removeEvent(eventId: UniqueId): Delta =
+    this.deltaModify(_.events).using { ormap =>
+      ormap.remove(eventId)
+    }
 }
 
 object Calendar {
@@ -87,8 +107,8 @@ object Calendar {
   private val b64enc = Base64.getEncoder
   private def randomIdentifier: String = b64enc.encodeToString(random.nextBytes(6))
 
-  type Title = String
-  given Bottom[Title] = Bottom.provide("")
+  type Name = String
+  given Bottom[Name] = Bottom.provide("")
   type UniqueId = String
 
   type Delta = Calendar

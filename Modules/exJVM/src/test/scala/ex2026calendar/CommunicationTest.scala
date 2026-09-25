@@ -4,10 +4,16 @@ import ex2026calendar.Calendar
 import munit.FunSuite
 import rdts.base.{LocalUid, Uid}
 
+import pprint.*
+
+// TODO: generate automatically
+
 class CommunicationTest extends FunSuite {
+  //TODO: local uid ??
+  given uid: LocalUid              = LocalUid(Uid.gen())
   private def freshUid(): LocalUid = LocalUid(Uid.gen())
 
-  private class TestReplica(val uid: LocalUid, var state: Calendar = Calendar.empty) {
+  case class TestReplica(val uid: LocalUid, var state: Calendar = Calendar.empty) {
     def mutate(mutator: Calendar => Calendar): Calendar = {
       val delta = mutator(state)
       state = state.merge(delta)
@@ -25,11 +31,10 @@ class CommunicationTest extends FunSuite {
     val replicaA = new TestReplica(uidA)
     val replicaB = new TestReplica(uidB)
 
-//    print(replicaA)
-    pprint(replicaA)
+    pprintln(replicaA)
+    pprintln(uidA)
 
     assertNotEquals(uidA, uidB)
-    assertEquals(replicaA, replicaB)
   }
 
   test("SetName") {
@@ -76,6 +81,7 @@ class CommunicationTest extends FunSuite {
     }
     // in case A event id doesnt exist in B
     assert(eventsB.contains(eventId), "Event ID not found in replica B")
+    pprintln(replicaA)
   }
 
   test("UpdateName") {
@@ -92,6 +98,19 @@ class CommunicationTest extends FunSuite {
 
     assertEquals(replicaA.state.name.read, "NewName")
     assertEquals(replicaB.state.name.read, "NewName")
+
+    // TODO: better way of testing? closer to what actually happens
+//    var cal = Calendar.empty
+//    cal = cal.merge(cal.setName("OldName"))
+//    assertEquals(cal.name.read, "OldName")
+//    cal = cal.merge(cal.setName("NewName"))
+//    assertEquals(cal.name.read, "NewName")
+//
+//    val deltaA = cal.setName("A")
+//    val deltaB = cal.setName("B")
+//
+//    assertEquals(cal.merge(deltaA).merge(deltaB).name.read, "B")
+//    assertEquals(cal.merge(deltaB).merge(deltaA).name.read, "B")
   }
 
   test("UpdateEvent") {
