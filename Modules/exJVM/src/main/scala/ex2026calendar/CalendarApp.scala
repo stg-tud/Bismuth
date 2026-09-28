@@ -1,6 +1,8 @@
 package ex2026calendar
 
 import crypto.channels.IdentityFactory
+import crypto.channels.PrivateIdentity
+import crypto.PublicIdentity
 import rdts.base.{LocalUid, Uid}
 import pprint.*
 
@@ -8,7 +10,9 @@ import scala.io.StdIn
 
 object CalendarApp {
 
-  class Replica(val name: String, val uid: LocalUid) {
+  class Replica(val name: String, val identity: PrivateIdentity) {
+    val publicIdentity: PublicIdentity = identity.getPublic
+    val uid: LocalUid = LocalUid(Uid(publicIdentity.id))
     var state: Calendar = Calendar.empty
 
     /** Apply a mutator and return the delta (the new full state) */
@@ -45,16 +49,17 @@ object CalendarApp {
     }
   }
 
-  // you don't create a private identity for alice and bob bc error mssg should appear only once per running program
-
   def main(args: Array[String]): Unit = {
-    print("Calendar\n")
+    print("Calendar App\n")
 
-    // Create two replicas (simulating two users/devices)
-    val aliceUid = LocalUid(Uid.gen())
-    val bobUid   = LocalUid(Uid.gen())
-    val alice = new Replica("Alice", aliceUid)
-    val bob   = new Replica("Bob", bobUid)
+    // Create both users and their public identities before entering the menu loop.
+    val alice = new Replica("Alice", IdentityFactory.createNewIdentity)
+    val bob   = new Replica("Bob", IdentityFactory.createNewIdentity)
+
+    // Alice creates the calendar before the user chooses an operation.
+    given LocalUid = alice.uid
+    alice.mutate(_.setName("Alice's Calendar"))
+    println("Alice created a calendar. Choose an action to explore what the app can do.")
 
     var running = true
     while (running) {
@@ -69,7 +74,7 @@ object CalendarApp {
         case "7"  => doReset(alice, bob)
         case "8"  => newIdentity()
         case "q" | "quit" | "exit" => running = false
-        case other => println(s"Unknown option: '$other'")
+        case other => println(s"Error: Unknown option: '$other'")
       }
     }
     println("Goodbye.")
@@ -77,15 +82,15 @@ object CalendarApp {
 
   private def printMenu(): Unit = {
     println("\nChoose an action:")
-    println("  1  Set calendar name (on Alice, then optionally sync)")
-    println("  2  Add an event (on Alice, then optionally sync)")
-    println("  3  Update an event field (title/start/end/notes)")
-    println("  4  Sync: copy Alice's state to Bob and vice versa (bidirectional merge)")
-    println("  5  Show both replicas")
-    println("  6  Run concurrent test (both add different events, then sync)")
-    println("  7  Reset both replicas to empty")
-    println("  8  Print new identity")
-    println("  q  Quit")
+    println("1  Set calendar name (on Alice, then optionally sync)")
+    println("2  Add an event (on Alice, then optionally sync)")
+    println("3  Update an event field (title/start/end/notes)")
+    println("4  Sync: copy Alice's state to Bob and vice versa (bidirectional merge)")
+    println("5  Show both replicas")
+    println("6  Run concurrent test (both add different events, then sync)")
+    println("7  Reset both replicas to empty") //TODO ???
+    println("8  Print new identity") //TODO ???
+    println("q  Quit")
   }
 
   private def doSetName(alice: Replica, bob: Replica): Unit = {
