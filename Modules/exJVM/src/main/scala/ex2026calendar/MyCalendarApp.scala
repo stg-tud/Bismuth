@@ -1,22 +1,22 @@
 package ex2026calendar
 
-import crypto.channels.IdentityFactory
+import crypto.channels.{IdentityFactory, PrivateIdentity}
 import ex2026calendar.replica.Replica
 
 import scala.io.StdIn
 
 object MyCalendarApp {
 
-  private var users = Array[User]()
+  private var users = List.empty[User]
 
-  class User(val name: String) {
-//    val identity = IdentityFactory.createNewIdentity
-    val replica = new Replica[Calendar](Calendar.empty)
+  final class User private (val name: String, private val identity: PrivateIdentity) {
+    require(identity != null, "A user must have a crypto identity")
+    def publicIdentity: String = identity.getPublic.id
+    val replica = new Replica[Calendar](Calendar.empty, identity)
     def calendar: Calendar = replica.buffer.result.state
 
     def show(): Unit = {
-//      println(s"$name (public identity: ${identity.getPublic.id})")
-      println(name)
+      println(s"$name (public identity: ${publicIdentity}…)")
       println(s" Calendar: ${if (calendar.name.read.isEmpty) "<unnamed>" else calendar.name.read}")
       val events = calendar.events.inner
       if (events.isEmpty) println("  Events: <none>")
@@ -28,27 +28,30 @@ object MyCalendarApp {
     }
   }
 
+  private object User {
+    def create(name: String): User = new User(name, IdentityFactory.createNewIdentity)
+  }
 
   def main(args: Array[String]): Unit = {
     println("CALENDAR APP")
 
-    val alice = new User("Alice")
+    val alice = User.create("Alice")
     users = users :+ alice
-    val bob = new User("Bob")
+    val bob = User.create("Bob")
     users = users :+ bob
 
     var running = true
     while (running) {
       printMenu()
       Option(StdIn.readLine("> ")).map(_.trim.toLowerCase) match {
-        case Some("0") => doSync(alice, bob)
+        case Some("0") => doSync()
         case Some("1") => showUsers()
         case Some("2") => createUser()
         case Some("3") =>
-        case Some("4") => setCalName(selectUser(alice, bob))
-        case Some("5") => addEvent(selectUser(alice, bob))
-        case Some("6") => updateEvent(selectUser(alice, bob))
-        case Some("7") => removeEvent(selectUser(alice, bob))
+        case Some("4") => setCalName(selectUser())
+        case Some("5") => addEvent(selectUser())
+        case Some("6") => updateEvent(selectUser())
+        case Some("7") => removeEvent(selectUser())
         case Some("8") =>
         case Some("9") =>
         case Some("q" | "quit" | "exit") | None => running = false
@@ -71,15 +74,23 @@ object MyCalendarApp {
   }
 
   // TODO: Calendar names change concurrently
-  private def doSync(alice: User, bob: User): Unit = {
-    alice.replica.receive(bob.replica)
-    bob.replica.receive(alice.replica)
+  private def doSync(): Unit = {
+    for {i <- users.indices; j <- (i + 1) until users.size} {
+      users(i).replica.receive(users(j).replica)
+      users(j).replica.receive(users(i).replica)
+    }
+    println(s"Synced ${users.size} users.")
   }
 
   private def createUser(): Unit = {
     val name = Option(StdIn.readLine("Name: ")).getOrElse("").trim
-    val user = new User(name)
-    users :+ user
+    if (name.isEmpty) println("Cancelled (empty name).")
+    else if (users.exists(_.name.equalsIgnoreCase(name))) println(s"A user named '$name' already exists.")
+    else {
+      val user = User.create(name)
+      users = users :+ user
+      println(s"Created '$name' with crypto identity ${user.publicIdentity}…")
+    }
   }
 
   private def showUsers(): Unit = {
@@ -87,7 +98,7 @@ object MyCalendarApp {
     else users.foreach(_.show())
   }
 
-  private def selectUser(alice: User, bob: User): Option[User] = {
+  private def selectUser(): Option[User] = {
     println(s"Which user? ${users.map(_.name.toLowerCase).mkString(", ")}")
     val requestedName = Option(StdIn.readLine("> ")).map(_.trim.toLowerCase)
     val selectedUser = requestedName.flatMap(name => users.find(_.name.equalsIgnoreCase(name)))

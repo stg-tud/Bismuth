@@ -94,7 +94,7 @@ case class Calendar(
       }
     }
 
-  def removeEvent(eventId: UniqueId): Delta =
+  def removeEvent(eventId: UniqueId)(using localUid: LocalUid): Delta =
     this.deltaModify(_.events).using { ormap =>
       ormap.remove(eventId)
     }

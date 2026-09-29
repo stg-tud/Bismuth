@@ -1,10 +1,12 @@
 package ex2026calendar.replica
 
-import rdts.base.{Lattice, LocalUid}
+import crypto.channels.PrivateIdentity
+import rdts.base.{Lattice, LocalUid, Uid}
 import rdts.syntax.{DeltaBuffer, DeltaBufferContainer}
 
-class Replica[A](init: A) {
-  val replicaId: LocalUid             = LocalUid.gen()
+class Replica[A](init: A, val identity: PrivateIdentity) {
+  require(identity != null, "A replica requires a crypto identity")
+  val replicaId: LocalUid             = LocalUid(Uid(identity.getPublic.id))
   val buffer: DeltaBufferContainer[A] = DeltaBuffer(init).mutable
 
   def mod(f: LocalUid ?=> A => A)(using Lattice[A]): this.type = {
@@ -17,7 +19,7 @@ class Replica[A](init: A) {
     this
   }
 
-  def show[B](select: A => B = identity): Unit = {
+  def show[B](select: A => B = Predef.identity): Unit = {
     print(s"$replicaId: ")
     pprint.pprintln(select(buffer.result.state))
   }
