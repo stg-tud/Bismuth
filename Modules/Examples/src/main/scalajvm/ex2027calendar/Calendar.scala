@@ -15,7 +15,6 @@ case class Appointment(
     title: LastWriterWins[String],
     date: LastWriterWins[String],
     notes: LastWriterWins[String],
-    rsvp: ObserveRemoveMap[String, String],
 ) derives Lattice, Bottom
 
 object Appointment {
@@ -43,12 +42,6 @@ case class Calendar(
   def addAppointment(title: String, date: String, notes: String)(using localUid: ReplicaId): Calendar = {
     val key = Calendar.randomIdentifier
     this.deltaModify(_.appointments).using(ormap =>
-        val appointment = Appointment(
-          LastWriterWins.now(key),
-          LastWriterWins.now(title),
-          LastWriterWins.now(date),
-          LastWriterWins.now(notes)
-        )
         ormap.transform(key) {
           case None => Some(appointment)
           case _    => ???

@@ -17,15 +17,10 @@ object CalendarApp {
     def publicIdentity: String = identity.getPublic.id
     val replica                = new Replica[Calendar](Calendar.empty, identity)
     def calendar: Calendar     = replica.buffer.result.state
-    var online                 = true
 
     def show(): Unit = {
-      println(s"$name (public identity: ${publicIdentity}…)")
-      println(s" Calendar: ${if calendar.name.read.isEmpty then "<unnamed>" else calendar.name.read}")
+      println(s"$name (public identity: $publicIdentity…)")
       val appointments = calendar.appointments.inner
-      if appointments.isEmpty then println("  Appointments: <none>")
-      else
-          appointments.foreach {
             case (id, entry) =>
               val appointment = entry.value
               println(s"   [$id] ${appointment.title.read}, ${appointment.date.read}; ${appointment.notes.read}")
@@ -40,17 +35,11 @@ object CalendarApp {
   def main(args: Array[String]): Unit = {
     println("CALENDAR APP")
 
-    // TODO: add invite and permissions/roles
-    users = users :+ User.create("Owen")
 
     var running = true
-    while running do {
       printMenu()
       Option(StdIn.readLine("> ")).map(_.trim.toLowerCase) match {
-//        case Some("0")                          => doSync()
         case Some("1")                          => showUsers()
-        case Some("2")                          => inviteUser(selectUser())
-        case Some("3")                          => setUserOffline(selectUser())
         case Some("4")                          => setCalName(selectUser())
         case Some("5")                          => addAppointment(selectUser())
         case Some("6")                          => updateAppointment(selectUser())
@@ -65,12 +54,8 @@ object CalendarApp {
   }
 
   private def printMenu(): Unit = {
-    doSync()
     println("Choose an action:")
-//    println("0 Sync replicas")
     println("1 Show replicas")
-    println("2 Invite user")
-    println("3 Offline user")
     println("4 Set calendar name")
     println("5 Add appointment")
     println("6 Update appointment")
@@ -80,13 +65,6 @@ object CalendarApp {
 
   // TODO: Calendar names change concurrently
   private def doSync(): Unit = {
-    if users.length <= 1 then return
-    for {
-      i <- users.indices
-      j <- (i + 1) until users.size
-    }
-      if users(i).online && users(j).online
-      then {
         users(i).replica.receive(users(j).replica)
         users(j).replica.receive(users(i).replica)
       }
@@ -95,8 +73,6 @@ object CalendarApp {
 
   private def createUser(): Unit = {
     val name = Option(StdIn.readLine("Name: ")).getOrElse("").trim
-    if name.isEmpty then println("Cancelled (empty name).")
-    else if users.exists(_.name.equalsIgnoreCase(name)) then println(s"A user named '$name' already exists.")
     else {
       val user = User.create(name)
       users = users :+ user
@@ -104,38 +80,22 @@ object CalendarApp {
     }
   }
 
-  private def showUsers(): Unit =
-    if users.isEmpty then println("No users have been created.")
     else users.foreach(_.show())
 
   private def selectUser(): Option[User] = {
-    println(s"As which user? ${users.map(_.name.toLowerCase).mkString(", ")}")
     val requestedName = Option(StdIn.readLine("> ")).map(_.trim.toLowerCase)
     val selectedUser  = requestedName.flatMap(name => users.find(_.name.equalsIgnoreCase(name)))
-    if selectedUser.isEmpty then println("Error: No such user.")
     selectedUser
   }
 
-  private def inviteUser(user: Option[User]): Unit =
-    createUser()
-
-  private def setUserOffline(user: Option[User]): Unit =
-    user.foreach { selectedUser =>
-      selectedUser.online = false
-      println(s"Info: ${selectedUser.name} is offline.")
-    }
-
-  private def setCalName(user: Option[User]): Unit =
     user.foreach { selectedUser =>
       val newName = Option(StdIn.readLine("New calendar name: ")).getOrElse("").trim
-      if newName.isEmpty then println("Cancelled (empty name).")
       else {
         selectedUser.replica.mod(_.setName(newName))
         println(s"Info: ${selectedUser.name} set calendar name to '$newName'.")
       }
     }
 
-  private def addAppointment(user: Option[User]): Unit =
     user.foreach { selectedUser =>
       val title = Option(StdIn.readLine("Title: ")).getOrElse("").trim
       val date  = Option(StdIn.readLine("Date: ")).getOrElse("").trim
@@ -148,8 +108,6 @@ object CalendarApp {
     user.flatMap { selectedUser =>
       val ids = selectedUser.calendar.appointments.inner.keys.toList
 
-      if ids.isEmpty
-      then {
         println(s"No appointments on ${selectedUser.name}. Add one first.")
         None
       } else {
@@ -165,7 +123,6 @@ object CalendarApp {
       }
     }
 
-  private def updateAppointment(user: Option[User]): Unit =
     user.foreach { selectedUser =>
       selectAppointmentId(Some(selectedUser)).foreach { appointmentId =>
         println("Which field? (title/date/notes)")
@@ -175,13 +132,12 @@ object CalendarApp {
           case "title" => selectedUser.replica.mod(_.setAppointmentTitle(appointmentId, newValue))
           case "date"  => selectedUser.replica.mod(_.setAppointmentDate(appointmentId, newValue))
           case "notes" => selectedUser.replica.mod(_.setAppointmentNotes(appointmentId, newValue))
-          case _       => println(s"Error: Unknown field '$field'."); return
+          case _       => println(s"Error: Unknown field '$field'."); 
         }
         println(s"Info: ${selectedUser.name} updated $field of appointment $appointmentId to '$newValue'.")
       }
     }
 
-  private def removeAppointment(user: Option[User]): Unit =
     user.foreach { selectedUser =>
       selectAppointmentId(Some(selectedUser)).foreach { appointmentId =>
         selectedUser.replica.mod(_.removeAppointment(appointmentId))
