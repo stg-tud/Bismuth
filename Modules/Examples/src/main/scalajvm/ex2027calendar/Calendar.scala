@@ -1,5 +1,6 @@
 package ex2027calendar
 
+import ex2027calendar.Calendar.randomIdentifier
 import rdts.base.{Bottom, Lattice, ReplicaId}
 import rdts.datatypes.{LastWriterWins, ObserveRemoveMap}
 import rdts.syntax.deltalens.deltaModify
@@ -11,10 +12,11 @@ import scala.util.Random
 case class VersionVector()
 
 case class Appointment(
-    id: LastWriterWins[String],
+//    id: LastWriterWins[String],
     title: LastWriterWins[String],
     date: LastWriterWins[String],
     notes: LastWriterWins[String],
+//    rsvp: ObserveRemoveMap[String, String]
 ) derives Lattice, Bottom
 
 object Appointment {
@@ -42,6 +44,12 @@ case class Calendar(
   def addAppointment(title: String, date: String, notes: String)(using localUid: ReplicaId): Calendar = {
     val key = Calendar.randomIdentifier
     this.deltaModify(_.appointments).using(ormap =>
+        val appointment = Appointment(
+//          LastWriterWins.now(key),
+          LastWriterWins.now(title),
+          LastWriterWins.now(date),
+          LastWriterWins.now(notes)
+        )
         ormap.transform(key) {
           case None => Some(appointment)
           case _    => ???
