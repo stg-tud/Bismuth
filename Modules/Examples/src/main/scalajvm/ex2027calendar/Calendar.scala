@@ -8,28 +8,28 @@ import rdts.syntax.deltalens.deltaModify
 import java.util.Base64
 import scala.util.Random
 
-case class VersionVector ()
+case class VersionVector()
 
-case class Appointment (
+case class Appointment(
     id: LastWriterWins[String],
     title: LastWriterWins[String],
     date: LastWriterWins[String],
     notes: LastWriterWins[String],
-//    rsvp: ObserveRemoveMap[String, String],
-                ) derives Lattice, Bottom
+    rsvp: ObserveRemoveMap[String, String],
+) derives Lattice, Bottom
 
 object Appointment {
   val empty: Appointment = Bottom[Appointment].empty
 }
 
 case class Calendar(
-                     name: LastWriterWins[String],
-                     appointments: ObserveRemoveMap[String, Appointment],
-                     members: ObserveRemoveMap[String, User],
-                     policies: ObserveRemoveMap[Role, Policy],
-                   ) derives Lattice, Bottom {
+    name: LastWriterWins[String],
+    appointments: ObserveRemoveMap[String, Appointment],
+    members: ObserveRemoveMap[String, User],
+    policies: ObserveRemoveMap[Role, Policy],
+) derives Lattice, Bottom {
 
-  //define case class policy or sth
+  // define case class policy or sth
   // where delta might be a type element
   // if u use class itd be easier so you dont have to use tuple everytime
   //  def setName(newName: String): (name: Delta, sthelse: String) =
@@ -40,14 +40,19 @@ case class Calendar(
 //  def setName(newName: String): AuthorizedDelta =
 //    AuthorizedDelta(this.deltaModify(_.name).using(_.write(newName)), AccessPolicy.WriteAccess)
 
-  def addAppointment(title: String, date: String, notes: String)(using localUid: ReplicaId): Calendar ={
+  def addAppointment(title: String, date: String, notes: String)(using localUid: ReplicaId): Calendar = {
     val key = Calendar.randomIdentifier
     this.deltaModify(_.appointments).using(ormap =>
-      val appointment = Appointment(LastWriterWins.now(key), LastWriterWins.now(title), LastWriterWins.now(date), LastWriterWins.now(notes))
-      ormap.transform(key) {
-        case None => Some(appointment)
-        case _ => ???
-      }
+        val appointment = Appointment(
+          LastWriterWins.now(key),
+          LastWriterWins.now(title),
+          LastWriterWins.now(date),
+          LastWriterWins.now(notes)
+        )
+        ormap.transform(key) {
+          case None => Some(appointment)
+          case _    => ???
+        }
     )
   }
 
@@ -89,7 +94,7 @@ case class Calendar(
   def setMemberRole(userId: String, role: Role)(using localUid: ReplicaId): Calendar =
     this.deltaModify(_.members).using(_.transform(userId) {
       case Some(user) => Some(user.copy(role = role))
-      case None => None
+      case None       => None
     })
 
   def removeMember(userId: String)(using localUid: ReplicaId): Calendar =
@@ -105,11 +110,11 @@ case class Calendar(
 object Calendar {
   val empty: Calendar = Bottom[Calendar].empty
 
-  private val random = Random()
-  private val b64enc = Base64.getEncoder
+  private val random                   = Random()
+  private val b64enc                   = Base64.getEncoder
   private def randomIdentifier: String = b64enc.encodeToString(random.nextBytes(6))
 
-  type Name = String
+  type Name     = String
   type UniqueId = String
 
 }

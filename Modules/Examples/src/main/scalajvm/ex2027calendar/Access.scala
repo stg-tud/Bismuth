@@ -17,7 +17,7 @@ object Role:
 /** Permissions cover reading and writing each kind of calendar data. */
 enum Permission:
   case ReadCalendar, WriteCalendar
-  case ReadEvents, WriteEvents
+  case ReadAppointments, WriteAppointments
   case ReadMembers, WriteMembers
   case ReadPolicies, WritePolicies
 
