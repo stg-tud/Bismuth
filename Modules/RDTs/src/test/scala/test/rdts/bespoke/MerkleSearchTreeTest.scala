@@ -128,8 +128,8 @@ class MerkleSearchTreeTest extends munit.FunSuite {
   }
 
   test("update merges values") {
-    val t = MerkleSearchTree("a" -> 5).update("a", 3).update("b", 1)
+    val t = MerkleSearchTree("a" -> 5).mergeValue("a", 3).mergeValue("b", 1)
     assertEquals(t.toMap, Map("a" -> 5, "b" -> 1))
-    assertEquals(t.update("a", 9).get("a"), Some(9))
+    assertEquals(t.mergeValue("a", 9).get("a"), Some(9))
   }
 }

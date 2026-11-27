@@ -2,7 +2,7 @@ package rdts.experiments
 
 import pt.kcry.blake3.Blake3
 import rdts.base.{Bottom, Lattice}
-import rdts.experiments.MerkleSearchTree.{Empty, Encoder, Hash, Node, Tree}
+import rdts.experiments.MerkleSearchTree.*
 
 import java.nio.charset.StandardCharsets
 import scala.annotation.tailrec
@@ -19,7 +19,7 @@ import scala.collection.Searching.{Found, InsertionPoint}
   * The [[Ordering]] of keys must be consistent with the [[Encoder]]: keys that compare equal must have the same encoding.
   *
   * If `V` is a lattice, then the tree is a lattice as well, with pointwise merging of values.
-  * Use [[update]] (not [[put]] or [[remove]]) to keep modifications monotonic.
+  * Use [[mergeValue]] or [[update]] (not [[put]] or [[remove]]) to keep modifications monotonic.
   */
 final class MerkleSearchTree[K, V] private (val root: Tree[K, V])(using
     ordering: Ordering[K],
@@ -42,8 +42,18 @@ final class MerkleSearchTree[K, V] private (val root: Tree[K, V])(using
   def put(key: K, value: V): MerkleSearchTree[K, V] = upsert(key, _ => value)
 
   /** Inserts `value`, or merges it into the existing value of `key`. */
-  def update(key: K, value: V)(using Lattice[V]): MerkleSearchTree[K, V] =
+  def mergeValue(key: K, value: V)(using Lattice[V]): MerkleSearchTree[K, V] =
     upsert(key, existing => existing.fold(value)(Lattice.merge(_, value)))
+
+  /** Merges the existing value of `key` with `d(existingOrBottom)`. */
+  def update(key: K, d: V => V)(using bot: Bottom[V], lattice: Lattice[V]): MerkleSearchTree[K, V] =
+    upsert(
+      key,
+      {
+        case Some(old) => lattice.merge(old, d(old))
+        case None      => d(bot.empty)
+      }
+    )
 
   /** Sets the value of `key` to `f(currentValue)`. */
   def upsert(key: K, f: Option[V] => V): MerkleSearchTree[K, V] =
@@ -329,7 +339,6 @@ object MerkleSearchTree {
     given int: Encoder[Int]           = v => Array((v >>> 24).toByte, (v >>> 16).toByte, (v >>> 8).toByte, v.toByte)
     given long: Encoder[Long]         = v => Array.tabulate(8)(i => (v >>> (56 - 8 * i)).toByte)
     given boolean: Encoder[Boolean]   = v => Array(if v then 1.toByte else 0.toByte)
-    given unit: Encoder[Unit]         = _ => Array.emptyByteArray
   }
 
   /** A 256 bit BLAKE3 hash. */
