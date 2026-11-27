@@ -99,6 +99,28 @@ class MerkleSearchTreeTest extends munit.FunSuite {
     assertEquals(t.range("z", "a").toList, Nil)
   }
 
+  test("filter by ranges") {
+    val rnd         = Random(17)
+    val entries     = randomEntries(rnd, 1500)
+    val t           = build(entries)
+    def randomKey() = rnd.alphanumeric.take(1 + rnd.nextInt(3)).mkString
+    for _ <- 1 to 200 do
+        // random, possibly overlapping, unordered, or empty ranges; occasionally use existing keys as bounds
+        val ranges = List.fill(rnd.nextInt(5)) {
+          val keys    = entries.keys.toVector
+          def bound() = if rnd.nextBoolean() then keys(rnd.nextInt(keys.size)) else randomKey()
+          (bound(), bound())
+        }
+        val filtered = t.filter(ranges*)
+        val expected = entries.filter((k, _) => ranges.exists((from, until) => from <= k && k < until))
+        check(filtered, expected)
+        assertEquals(filtered.rootHash, build(expected).rootHash, ranges)
+
+    assert(t.filter().isEmpty)
+    assert(t.filter("" -> "￿￿￿￿￿￿￿￿￿") eq t)
+    assertEquals(t.filter("b" -> "c", "a" -> "b"), t.filter("a" -> "c"))
+  }
+
   test("merge is pointwise and canonical") {
     val rnd   = Random(11)
     val left  = randomEntries(rnd, 800)
