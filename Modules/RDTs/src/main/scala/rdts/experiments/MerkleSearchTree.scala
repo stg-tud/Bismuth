@@ -70,6 +70,26 @@ final class MerkleSearchTree[K, V] private (val root: Tree[K, V])(using
   /** Entries with `from <= key < until` in ascending key order. */
   def range(from: K, until: K): Iterator[(K, V)] = rangeEntries(root, from, until)
 
+  /** Keeps only the entries whose key lies in at least one of the `ranges`, each given as `(from, until)` with
+    * `from <= key < until` (like [[range]]). Ranges may overlap and be given in any order; empty ranges are ignored.
+    * Subtrees entirely inside a range are reused without rehashing.
+    */
+  def filter(ranges: (K, K)*): MerkleSearchTree[K, V] = {
+    val normalized = normalizeRanges(ranges)
+    // strictly increasing: from₀ < until₀ < from₁ < until₁ < …
+    val cuts             = normalized.flatMap((from, until) => Vector(from, until))
+    val (pieces, values) = splitMany(root, cuts)
+    // pieces(2i + 1) lies between from_i and until_i; the from_i key itself is kept, the until_i key is not
+    val newRoot = normalized.indices.foldLeft[Tree[K, V]](Empty) { (acc, i) =>
+      val withFrom = values(2 * i).fold(acc) { v =>
+        val from = cuts(2 * i)
+        join(acc, node(levelOf(from), Vector(from), Vector(v), Vector(Empty, Empty)))
+      }
+      join(withFrom, pieces(2 * i + 1))
+    }
+    if newRoot == root then this else wrap(newRoot)
+  }
+
   def keys: Iterator[K] = iterator.map(_._1)
 
   def toMap: Map[K, V] = iterator.toMap
@@ -198,6 +218,16 @@ final class MerkleSearchTree[K, V] private (val root: Tree[K, V])(using
         val children = lPieces.indices.map(i => union(lPieces(i), rPieces(i))).toVector
         val result   = node(level, cuts, values, children)
         if result == l then l else result
+
+  /** Sorts ranges, drops empty ones, and merges overlapping or adjacent ones,
+    * such that the result is strictly increasing: `from₀ < until₀ < from₁ < until₁ < …`.
+    */
+  private def normalizeRanges(ranges: Seq[(K, K)]): Vector[(K, K)] =
+    ranges.filter((from, until) => ordering.lt(from, until)).sortBy(_._1).foldLeft(Vector.empty[(K, K)]) {
+      case (acc :+ ((lastFrom, lastUntil)), (from, until)) if ordering.lteq(from, lastUntil) =>
+        acc :+ ((lastFrom, ordering.max(lastUntil, until)))
+      case (acc, range) => acc :+ range
+    }
 
   /** Merges two sorted key vectors, removing duplicates. */
   private def mergeSorted(left: Vector[K], right: Vector[K]): Vector[K] = {
