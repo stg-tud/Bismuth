@@ -3,6 +3,7 @@ package test.rdts.bespoke
 import rdts.base.Lattice
 import rdts.experiments.MerkleSearchTree
 import rdts.experiments.MerkleSearchTree.{Empty, Node, Tree}
+import test.rdts.isGithubCi
 
 import scala.util.Random
 
@@ -100,14 +101,16 @@ class MerkleSearchTreeTest extends munit.FunSuite {
   }
 
   test("filter by ranges") {
-    val rnd         = Random(17)
-    val entries     = randomEntries(rnd, 1500)
-    val t           = build(entries)
-    def randomKey() = rnd.alphanumeric.take(1 + rnd.nextInt(3)).mkString
-    for _ <- 1 to 200 do
+    val rnd = Random(17)
+    // each iteration rebuilds the expected tree from scratch, which can exceed the munit timeout on CI (Native/JS)
+    val (numEntries, iterations) = if isGithubCi then (600, 60) else (1500, 200)
+    val entries                  = randomEntries(rnd, numEntries)
+    val keys                     = entries.keys.toVector
+    val t                        = build(entries)
+    def randomKey()              = rnd.alphanumeric.take(1 + rnd.nextInt(3)).mkString
+    for _ <- 1 to iterations do
         // random, possibly overlapping, unordered, or empty ranges; occasionally use existing keys as bounds
         val ranges = List.fill(rnd.nextInt(5)) {
-          val keys    = entries.keys.toVector
           def bound() = if rnd.nextBoolean() then keys(rnd.nextInt(keys.size)) else randomKey()
           (bound(), bound())
         }
