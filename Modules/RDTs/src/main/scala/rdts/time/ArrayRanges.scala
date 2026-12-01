@@ -424,6 +424,9 @@ object ArrayRanges {
                     leftLTE = false
             end while
 
+            if leftIndex  < left.used  then leftLTE  = false  // left has ranges right never covered
+            if rightIndex < right.used then rightLTE = false
+
             leftRightToOrder(leftLTE, rightLTE)
     }
   }
