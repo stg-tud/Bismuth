@@ -1,6 +1,7 @@
 package rdts.time
 
 import rdts.base.{Decompose, Lattice}
+import scala.util.hashing.MurmurHash3
 
 /** Efficient storage of a set of [[Time]] when most stored values are contiguous ranges. */
 class ArrayRanges(
@@ -27,7 +28,7 @@ class ArrayRanges(
   }
 
   override def hashCode(): Int =
-    inner.iterator.take(used).hashCode()
+    MurmurHash3.orderedHash(inner.iterator.take(used))
 
   override def toString: String = inner.iterator.take(used).grouped(2).map {
     case Seq(s, e) =>
