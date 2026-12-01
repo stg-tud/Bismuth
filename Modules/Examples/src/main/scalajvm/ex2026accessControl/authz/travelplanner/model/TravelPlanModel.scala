@@ -76,7 +76,7 @@ class TravelPlanModel(
   private var bucketListIdSet: Set[String]       = bucketListIdList.toSet
   val bucketListProperties: AtomicReference[Map[String, StringProperty]] =
     AtomicReference(state.bucketList.inner.map((id, lww) => id -> StringProperty(lww.value.read)))
-  val expenseIdList: ObservableBuffer[String] = ObservableBuffer.from(state.bucketList.inner.keySet)
+  val expenseIdList: ObservableBuffer[String] = ObservableBuffer.from(state.expenses.inner.keySet)
   private var expenseIdSet: Set[String]       = expenseIdList.toSet
   val expenseListProperties: AtomicReference[Map[String, (StringProperty, StringProperty, StringProperty)]] =
     AtomicReference(state.expenses.inner.map { (id, orMapEntry) =>
