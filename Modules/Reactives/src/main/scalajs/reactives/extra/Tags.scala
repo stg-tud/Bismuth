@@ -24,7 +24,7 @@ object Tags {
       }
       given string: RangeSplice[dom.Element, String] with {
         override def splice(anchor: dom.Element, range: Range, value: String): Unit =
-          anchor.textContent = value
+          range.insertNode(document.createTextNode(value))
       }
 
   extension [A <: dom.Element](anchor: A)
