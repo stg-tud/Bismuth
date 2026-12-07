@@ -3,6 +3,7 @@ package rdts.experiments
 import rdts.base.{Lattice, ReplicaId, Uid}
 import rdts.datatypes.{GrowOnlyCounter, PosNegCounter}
 import rdts.experiments.BoundedCounter.neutral
+import rdts.base.Bottom
 
 case class BoundedCounter(reservations: PosNegCounter, allocations: GrowOnlyCounter, participants: Set[Uid]) {
 
@@ -55,6 +56,7 @@ object BoundedCounter {
       BoundedCounter(countervalue `merge` initial, GrowOnlyCounter.zero, Set(replicaID))
 
   private val neutral: BoundedCounter = BoundedCounter(PosNegCounter.zero, GrowOnlyCounter.zero, Set.empty)
+  given bottom: Bottom[BoundedCounter] = Bottom.derived
 
   given lattice: Lattice[BoundedCounter] = Lattice.derived
 
