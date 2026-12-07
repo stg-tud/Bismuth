@@ -33,7 +33,7 @@ def patchBspSharedTestModules(dryRun: Boolean): Unit =
         .toMap
 
     def deps(module: String): Set[String] =
-      imls.get(module).iterator.flatMap(moduleEntry.findAllMatchIn(_).map(_.group(1))).toSet
+      imls.get(module).iterator.flatMap(moduleEntry.findAllMatchIn(_).map(_.group(1).nn)).toSet
 
     def isShared(module: String) = module.endsWith(" (shared)")
 
