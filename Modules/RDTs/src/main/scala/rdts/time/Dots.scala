@@ -95,8 +95,7 @@ case class Dots(internal: Map[Uid, ArrayRanges]) {
   def toSet: Set[Dot] =
     internal.flatMap((key, tree) => tree.iterator.map(time => Dot(key, time))).toSet
 
-  // todo, optimize later
-  def size: Long = iterator.size
+  def size: Long = internal.valuesIterator.map(_.size).sum
 
   def max(replicaID: Uid): Option[Dot] =
     internal.get(replicaID).flatMap(_.next.map(c => Dot(replicaID, c - 1)))
@@ -147,4 +146,18 @@ object Dots {
     override def lteq(x: Dots, y: Dots): Boolean = x <= y
   }
 
+  given totalOrder(using uidOrd: Ordering[Uid]): Ordering[Dots] with {
+    def compare(x: Dots, y: Dots): Int = {
+      val bySize = java.lang.Long.compare(x.size, y.size)
+      if bySize != 0 then return bySize
+      val keys = (x.internal.keySet ++ y.internal.keySet).toArray.sorted(using uidOrd)
+      var i = 0
+      while i < keys.length do {
+        val c = ArrayRanges.compareCanonical(x.rangeAt(keys(i)), y.rangeAt(keys(i)))
+        if c != 0 then return c
+        i += 1
+      }
+      0
+    }
+  }
 }

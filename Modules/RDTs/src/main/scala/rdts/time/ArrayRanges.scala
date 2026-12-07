@@ -98,6 +98,13 @@ class ArrayRanges(
 
   def isEmpty: Boolean = used == 0
 
+  /** Number of [[Time]]s in the set: sum of range lengths. O(ranges), no iteration over elements. */
+  def size: Long = {
+    var i = 0; var acc = 0L
+    while i < used do { acc += inner(i + 1) - inner(i); i += 2 }
+    acc
+  }
+
   def add(x: Time): ArrayRanges =
     union(new ArrayRanges(Array(x, x + 1), 2))
 
@@ -430,5 +437,18 @@ object ArrayRanges {
 
             leftRightToOrder(leftLTE, rightLTE)
     }
+  }
+
+  /** Arbitrary but canonical total order, only used as a tie-break for equal-size sets.
+    * Equal iff same ranges (ranges are normalized: sorted, non-touching). */
+  def compareCanonical(a: ArrayRanges, b: ArrayRanges): Int = {
+    val n = math.min(a.used, b.used)
+    var i = 0
+    while i < n do {
+      val c = java.lang.Long.compare(a.inner(i), b.inner(i))
+      if c != 0 then return c
+      i += 1
+    }
+    Integer.compare(a.used, b.used)
   }
 }
