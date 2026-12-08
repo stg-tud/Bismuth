@@ -15,6 +15,8 @@ import scala.collection.mutable
 case class CapabilityPolicy(
     private[authz] val revocationCache: Map[Hash, Set[Hash]],
     private[authz] val capabilityCache: Map[PublicIdentity, Set[(Hash, Capability)]],
+    /** The capabilities directly delegated from each capability, i.e., those it authorizes. */
+    private[authz] val delegations: Map[Hash, Set[Hash]] = Map.empty,
 ) {
 
   /** Checks that `event` may be added to `dag`.
@@ -64,12 +66,7 @@ case class CapabilityPolicy(
       revocationCache = event.payload match {
         case DeltaCommitment(_)            => revocationCache
         case Revocation(revokedCapability) =>
-          val transitivelyRevoked = capabilityCache.values.flatMap(caps =>
-            caps.filter((capEvHash, _) =>
-              authorizationChain(dag, capEvHash).contains(revokedCapability)
-            ).map(_._1 -> Set(eventHash))
-          ).toMap
-
+          val transitivelyRevoked = delegatedFrom(dag, revokedCapability).iterator.map(_ -> Set(eventHash)).toMap
           Lattice.mapLattice(using Lattice.setLattice).merge(revocationCache, transitivelyRevoked)
         case Capability(_, _, _) =>
           // Transfer revocations of capability used for delegation to created capability
@@ -85,8 +82,32 @@ case class CapabilityPolicy(
             case None           => Some(Set(eventHash -> capability))
           }
         case _ => capabilityCache
+      },
+      delegations = event.payload match {
+        case Capability(_, _, _) if eventHash != dag.genesis =>
+          delegations.updatedWith(event.authorization) {
+            case Some(delegated) => Some(delegated + eventHash)
+            case None            => Some(Set(eventHash))
+          }
+        case _ => delegations
       }
     )
+
+  /** `capability`, if it is a capability event, and every capability transitively delegated from it, i.e., every
+    * capability with `capability` in its [[authorizationChain]].
+    */
+  private def delegatedFrom(dag: AuthzDag, capability: Hash): collection.Set[Hash] = {
+    val result = mutable.Set.empty[Hash]
+    dag.events.get(capability) match
+        case Some((AuthzEvent(_: Capability, _, _, _, _), _)) => result += capability
+        case _                                                =>
+    val toVisit = mutable.Stack.from(delegations.getOrElse(capability, Set.empty))
+    while toVisit.nonEmpty do {
+      val next = toVisit.pop()
+      if result.add(next) then toVisit.pushAll(delegations.getOrElse(next, Set.empty))
+    }
+    result
+  }
 
   /** The indices of the delta events that `revocationEventHash` invalidates: uses of a revoked capability that are not
     * in the causal past of the revocation.
