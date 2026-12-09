@@ -17,6 +17,7 @@ trait CalendarModelFactory {
   def createJoin(invite: String): CalendarModel
 }
 
+@scala.annotation.nowarn("msg=initialized|initialization")
 class CalendarModel(
     private val localIdentity: PrivateIdentity,
     syncProvider: (stateChanged: Calendar => Unit) => Sync[Calendar]

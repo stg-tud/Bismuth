@@ -34,7 +34,7 @@ object CalendarApp {
               case Some("add-appointment")  => println("Not yet implemented!!")
               case Some("edit-appointment") => println("Not yet implemented!!")
               case Some("invite")           => invite()
-              case Some("switch")           => switchUser()
+              case Some("switch")           => switchUser(): Unit
               case Some("users")            => println("Not yet implemented!!")
               // TODO: permissions OR roles ???
               case Some("permissions") => println("Not yet implemented!!")
