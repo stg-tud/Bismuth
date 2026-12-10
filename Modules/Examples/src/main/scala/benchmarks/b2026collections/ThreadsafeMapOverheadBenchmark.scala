@@ -1,5 +1,6 @@
 package benchmarks.b2026collections
 
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.Blackhole
 
@@ -14,6 +15,7 @@ import scala.util.Random
 @Warmup(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
 @Measurement(iterations = 5, time = 5, timeUnit = TimeUnit.SECONDS)
 @Fork(value = 1, jvmArgs = Array("-Xms1g", "-Xmx1g"))
+@Platforms(Array(Platform.JVM, Platform.Native), reason = "scala.collection.concurrent.TrieMap is not available on Scala.js")
 class ThreadsafeMapOverheadBenchmark {
 
   // Number of entries to put into each map

@@ -1,6 +1,7 @@
 package benchmarks.b2018reactives.simple
 
 import benchmarks.b2018reactives.{EngineParam, Size, Step, Workload}
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.{BenchmarkParams, ThreadParams}
 
@@ -14,6 +15,7 @@ import java.util.concurrent.locks.{Lock, ReentrantLock}
 @Fork(3)
 @Threads(4)
 @State(Scope.Benchmark)
+@Platforms(Array(Platform.JVM), reason = "Scope.Benchmark state depends on Scope.Thread state, which SMH rejects")
 class MultiReverseFan {
 
   var engine: reactives.default.type = scala.compiletime.uninitialized
@@ -28,7 +30,7 @@ class MultiReverseFan {
   @Setup
   def setup(params: BenchmarkParams, size: Size, step: Step, engineParam: EngineParam, work: Workload): Unit = {
     engine = engineParam.engine
-    val threads = params.getThreads
+    val threads = params.getThreads()
 
     sources = Array.fill(threads)(Var(step.get()))
     groupSize = if threads > size.size then threads / size.size else 1
@@ -46,7 +48,7 @@ class MultiReverseFan {
 
   @Benchmark
   def run(step: Step, params: ThreadParams): Unit = {
-    val index = params.getThreadIndex
+    val index = params.getThreadIndex()
     if locks eq null then sources(index).set(step.run())
     else {
       locks.nn(index / groupSize).lock()

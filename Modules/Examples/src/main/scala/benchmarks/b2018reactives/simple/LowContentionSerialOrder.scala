@@ -1,9 +1,9 @@
 package benchmarks.b2018reactives.simple
 
 import benchmarks.b2018reactives.philosophers.BusyThreads
-import benchmarks.b2018reactives.{EngineParam, Step, Workload}
+import benchmarks.b2018reactives.{EngineParam, Workload}
 import org.openjdk.jmh.annotations.*
-import org.openjdk.jmh.infra.{BenchmarkParams, ThreadParams}
+import org.openjdk.jmh.infra.ThreadParams
 
 import java.util.concurrent.TimeUnit
 
@@ -14,23 +14,31 @@ import java.util.concurrent.TimeUnit
 @Fork(1)
 @Threads(1)
 @State(Scope.Benchmark)
-class SingleNodeContentionProfiling extends BusyThreads {
+class LowContentionSerialOrder extends BusyThreads {
   var engine: reactives.default.type = scala.compiletime.uninitialized
   final lazy val stableEngine        = engine
   import stableEngine.*
-
-  var sources: Array[Var[Int]] = scala.compiletime.uninitialized
-  var node: Signal[Unit]       = scala.compiletime.uninitialized
+  var sources: Array[Var[Int]]        = scala.compiletime.uninitialized
+  var grid: Array[Array[Signal[Int]]] = scala.compiletime.uninitialized
+  @Param(Array("16"))
+  var size: Int = scala.compiletime.uninitialized
 
   @Setup(Level.Iteration)
-  def setup(params: BenchmarkParams, step: Step, engineParam: EngineParam, work: Workload): Unit = {
+  def setup(engineParam: EngineParam, work: Workload): Unit = {
     engine = engineParam.engine
-    sources = Array.fill(params.getThreads)(Var(step.run()))
-    node = Signal.static(sources.toSeq*)(_ => work.consume())
+    sources = Array.fill(size)(Var(0))
+    grid = Array.tabulate(size - 1) { t =>
+      val a = size - 1 - t
+      Array.tabulate(a) { b =>
+        Signal.lift(sources(a), sources(b)) { (va, vb) =>
+          work.consume(); va + vb
+        }
+      }
+    }
   }
 
   @Benchmark
-  def run(threadParams: ThreadParams, step: Step): Unit = sources(threadParams.getThreadIndex).set(step.run())
+  def run(threadParams: ThreadParams): Unit = sources(threadParams.getThreadIndex()).transform(_ + 1)
 
 //  @TearDown(Level.Trial) def printStats(p: BenchmarkParams): Unit = {
 //    println()
@@ -49,7 +57,7 @@ class SingleNodeContentionProfiling extends BusyThreads {
 //    val it = map.entrySet().iterator()
 //    while (it.hasNext) {
 //      val entry = it.next()
-//      println(s"${p.getThreads}\t$phase\t$kind\t${entry.getKey}\t${entry.getValue}")
+//      println(s"${p.getThreads()}\t$phase\t$kind\t${entry.getKey}\t${entry.getValue}")
 //    }
 //    map.clear()
 //  }

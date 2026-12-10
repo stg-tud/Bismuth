@@ -1,6 +1,7 @@
 package benchmarks.b2018reactives.dynamic
 
 import benchmarks.b2018reactives.{EngineParam, Size, Step, Workload}
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.{BenchmarkParams, ThreadParams}
 
@@ -25,7 +26,7 @@ class StackState {
   @Setup(Level.Iteration)
   def setup(params: BenchmarkParams, eParam: EngineParam, work: Workload, size: Size, step: Step): Unit = {
     engine = eParam.engine
-    val threads = params.getThreads
+    val threads = params.getThreads()
     if reactives.SelectedScheduler.candidate.scheduler == reactives.scheduler.LevelbasedVariants.unmanaged then {
       isManual = true
     }
@@ -53,18 +54,19 @@ class StackState {
 @Measurement(iterations = 5, time = 100, timeUnit = TimeUnit.MILLISECONDS)
 @Fork(1)
 @Threads(8)
+@Platforms(Array(Platform.JVM), reason = "Scope.Benchmark state depends on Scope.Thread state, which SMH rejects")
 class Stacks {
 
   @Benchmark
   def run(state: StackState, step: Step, params: ThreadParams): Int =
     if state.isManual then
         state.synchronized {
-          val index = params.getThreadIndex % params.getThreadCount
+          val index = params.getThreadIndex() % params.getThreadCount()
           state.sources(index).set(step.run())
           state.dynamics(index).readValueOnce
         }
     else {
-      val index = params.getThreadIndex % params.getThreadCount
+      val index = params.getThreadIndex() % params.getThreadCount()
       state.sources(index).set(step.run())
       state.dynamics(index).readValueOnce
     }

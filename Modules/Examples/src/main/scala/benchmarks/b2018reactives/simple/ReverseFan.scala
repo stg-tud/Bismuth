@@ -1,6 +1,7 @@
 package benchmarks.b2018reactives.simple
 
 import benchmarks.b2018reactives.{EngineParam, Step, Workload}
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.ThreadParams
 
@@ -13,6 +14,7 @@ import java.util.concurrent.TimeUnit
 @Fork(3)
 @Threads(4)
 @State(Scope.Benchmark)
+@Platforms(Array(Platform.JVM), reason = "Scope.Benchmark state depends on Scope.Thread state, which SMH rejects")
 class ReverseFan {
 
   var engine: reactives.default.type = scala.compiletime.uninitialized
@@ -40,7 +42,7 @@ class ReverseFan {
   def run(step: Step, params: ThreadParams): Unit =
     if isManual then
         synchronized {
-          sources(params.getThreadIndex).set(step.run())
+          sources(params.getThreadIndex()).set(step.run())
         }
-    else sources(params.getThreadIndex).set(step.run())
+    else sources(params.getThreadIndex()).set(step.run())
 }

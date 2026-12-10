@@ -104,6 +104,7 @@ lazy val examples = projectMatrix.in(file("Modules/Examples"))
     lore,
     channels % "compile->compile;test->test",
   )
+  .enablePlugins(JmhPlugin)
   .settings(
     publish / skip := true,
     // there are some quite hard to fix warnings in the swing code, and problems related to macro inlining for the reactive operators
@@ -114,7 +115,7 @@ lazy val examples = projectMatrix.in(file("Modules/Examples"))
   .jvmPlatform(
     scalaVersions = Seq(s3v),
     axisValues = Nil,
-    configure = _.enablePlugins(JmhPlugin).settings(
+    configure = _.settings(
       fork := true,
       Settings.jolSettings,
       libraryDependencies ++= {
@@ -183,6 +184,13 @@ lazy val examples = projectMatrix.in(file("Modules/Examples"))
           )
         )
       },
+      // SMH starts node itself, ignoring jsEnv
+      Jmh / scalaJSLinkerConfig := (Test / scalaJSLinkerConfig).value,
+      benchmarkNode             := "env",
+      benchmarkNodeOptions      := Seq(
+        "NODE_PATH=" + ((LocalRootProject / baseDirectory).value / "Website/node_modules").getAbsolutePath,
+        "node"
+      ),
       // fix the output directory to make it “guessable” by JS import (see main.js)
       // (matrix rows have their baseDirectory under .sbt/matrix, so anchor to the module dir instead)
       Compile / fastLinkJS / scalaJSLinkerOutputDirectory :=
@@ -191,6 +199,7 @@ lazy val examples = projectMatrix.in(file("Modules/Examples"))
         (LocalRootProject / baseDirectory).value / "Website/target/generated_js/examples-opt",
     )
   )
+  .nativePlatform(scalaVersions = Seq(s3v))
 
 lazy val lore = projectMatrix.in(file("Modules/Lore"))
   .dependsOn(reactives)
@@ -210,6 +219,7 @@ lazy val lore = projectMatrix.in(file("Modules/Lore"))
   )
   .jvmPlatform(scalaVersions = Seq(s3v))
   .jsPlatform(scalaVersions = Seq(s3v))
+  .nativePlatform(scalaVersions = Seq(s3v))
 
 lazy val loreCompilerPlugin = project.in(file("Modules/LoRe Compiler Plugin"))
   .dependsOn(lore.jvm(s3v))

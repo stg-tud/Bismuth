@@ -1,11 +1,13 @@
 package benchmarks.b2018reactives.philosophers
 
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.{BenchmarkParams, Blackhole}
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 @State(Scope.Benchmark)
+@Platforms(Array(Platform.JVM, Platform.Native), reason = "Uses threads and CountDownLatch, not available on Scala.js")
 class BusyThreads {
   @Param(Array("false"))
   var runBusyThreads: Boolean = scala.compiletime.uninitialized
@@ -17,7 +19,7 @@ class BusyThreads {
     if runBusyThreads then {
       running = true
       val numProcs   = Runtime.getRuntime.availableProcessors()
-      val idleProcs  = numProcs - params.getThreads
+      val idleProcs  = numProcs - params.getThreads()
       val startLatch = new CountDownLatch(idleProcs)
       threads = Array.tabulate(idleProcs) { i =>
         val t = new Thread(s"busy-idler-$i") {

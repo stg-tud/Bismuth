@@ -3,7 +3,7 @@ package benchmarks.b2018reactives.simple
 import benchmarks.b2018reactives.philosophers.BusyThreads
 import benchmarks.b2018reactives.{EngineParam, Workload}
 import org.openjdk.jmh.annotations.*
-import org.openjdk.jmh.infra.ThreadParams
+import reactives.core.CreationTicket
 
 import java.util.concurrent.TimeUnit
 
@@ -14,31 +14,36 @@ import java.util.concurrent.TimeUnit
 @Fork(1)
 @Threads(1)
 @State(Scope.Benchmark)
-class LowContentionSerialOrder extends BusyThreads {
+class SignalMapGrid extends BusyThreads {
   var engine: reactives.default.type = scala.compiletime.uninitialized
   final lazy val stableEngine        = engine
   import stableEngine.*
-  var sources: Array[Var[Int]]        = scala.compiletime.uninitialized
-  var grid: Array[Array[Signal[Int]]] = scala.compiletime.uninitialized
-  @Param(Array("16"))
-  var size: Int = scala.compiletime.uninitialized
+
+  var source: Var[Int]        = scala.compiletime.uninitialized
+  var leafs: Seq[Signal[Int]] = scala.compiletime.uninitialized
+  @Param(Array("1", "4", "16"))
+  var width: Int = scala.compiletime.uninitialized
+  @Param(Array("1", "4", "16"))
+  var depth: Int = scala.compiletime.uninitialized
 
   @Setup(Level.Iteration)
   def setup(engineParam: EngineParam, work: Workload): Unit = {
     engine = engineParam.engine
-    sources = Array.fill(size)(Var(0))
-    grid = Array.tabulate(size - 1) { t =>
-      val a = size - 1 - t
-      Array.tabulate(a) { b =>
-        Signal.lift(sources(a), sources(b)) { (va, vb) =>
-          work.consume(); va + vb
-        }
+    source = Var(0)
+    leafs =
+      for w <- 1 to width yield {
+        var result: Signal[Int] = source
+        for d <- 1 to depth do
+            result =
+              result.map { v =>
+                work.consume(); v + 1
+              }(using CreationTicket.fromName(s"map-$w-$d"))
+        result
       }
-    }
   }
 
   @Benchmark
-  def run(threadParams: ThreadParams): Unit = sources(threadParams.getThreadIndex).transform(_ + 1)
+  def run(): Unit = source.transform(_ + 1)
 
 //  @TearDown(Level.Trial) def printStats(p: BenchmarkParams): Unit = {
 //    println()
@@ -57,7 +62,7 @@ class LowContentionSerialOrder extends BusyThreads {
 //    val it = map.entrySet().iterator()
 //    while (it.hasNext) {
 //      val entry = it.next()
-//      println(s"${p.getThreads}\t$phase\t$kind\t${entry.getKey}\t${entry.getValue}")
+//      println(s"${p.getThreads()}\t$phase\t$kind\t${entry.getKey}\t${entry.getValue}")
 //    }
 //    map.clear()
 //  }

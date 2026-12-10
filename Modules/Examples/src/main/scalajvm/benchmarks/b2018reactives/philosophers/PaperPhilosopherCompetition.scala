@@ -17,9 +17,9 @@ class PaperPhilosopherCompetition {
   @Benchmark
   def eatOnce(comp: PaperCompetition, params: ThreadParams): Unit =
     if comp.philosophers > 0 then {
-      comp.table.eatRandomOnce(params.getThreadIndex, params.getThreadCount)
+      comp.table.eatRandomOnce(params.getThreadIndex(), params.getThreadCount())
     } else {
-      comp.table.eatOnce(params.getThreadIndex * -comp.philosophers)
+      comp.table.eatOnce(params.getThreadIndex() * -comp.philosophers)
     }
 }
 
@@ -61,7 +61,7 @@ class PaperCompetition extends BusyThreads {
       case "static"      => Dynamicity.Static
       case otherwise     => throw new IllegalArgumentException("not a valid dynamicity: " + otherwise)
     }
-    val size = if philosophers > 0 then philosophers else Math.max(3, -philosophers * params.getThreads)
+    val size = if philosophers > 0 then philosophers else Math.max(3, -philosophers * params.getThreads())
     table =
       if engineParam.engineName == "unmanaged" then {
         topper match {
@@ -86,7 +86,7 @@ class PaperCompetition extends BusyThreads {
 
 //    if(engineParam.engineName == "fullmv") {
 //      SerializationGraphTracking.clear()
-//      stream = new PrintStream(new FileOutputStream(s"fullmv-sgt-contention-$philosophers-${params.getThreads}-${System.currentTimeMillis()}.txt"))
+//      stream = new PrintStream(new FileOutputStream(s"fullmv-sgt-contention-$philosophers-${params.getThreads()}-${System.currentTimeMillis()}.txt"))
 //    }
   }
 

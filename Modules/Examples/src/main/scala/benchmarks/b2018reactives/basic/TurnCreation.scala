@@ -22,7 +22,7 @@ class TurnCreation {
     engine = engineParam.engine
 
   @Benchmark
-  def run(): Any =
+  def run(): AnyRef =
     engine.transaction()(identity)
 
 }

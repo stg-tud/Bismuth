@@ -1,6 +1,7 @@
 package benchmarks.b2018reactives.dynamic
 
 import benchmarks.b2018reactives.{EngineParam, Step}
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 
 import java.util.concurrent.TimeUnit
@@ -12,6 +13,7 @@ import java.util.concurrent.TimeUnit
 @Fork(1)
 @Threads(1)
 @State(Scope.Benchmark)
+@Platforms(Array(Platform.JVM), reason = "Scope.Benchmark state depends on Scope.Thread state, which SMH rejects")
 class SingleSwitch {
 
   var engine: reactives.default.type = scala.compiletime.uninitialized

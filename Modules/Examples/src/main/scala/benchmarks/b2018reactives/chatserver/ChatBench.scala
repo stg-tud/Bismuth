@@ -1,6 +1,7 @@
 package benchmarks.b2018reactives.chatserver
 
 import benchmarks.b2018reactives.{EngineParam, Size, Workload}
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 import org.openjdk.jmh.infra.{BenchmarkParams, ThreadParams}
 
@@ -12,21 +13,22 @@ import java.util.concurrent.locks.{Lock, ReentrantLock}
 @Warmup(iterations = 5, time = 1000, timeUnit = TimeUnit.MILLISECONDS)
 @Measurement(iterations = 5, time = 1000, timeUnit = TimeUnit.MILLISECONDS)
 @Fork(1)
+@Platforms(Array(Platform.JVM), reason = "Scope.Benchmark state depends on Scope.Thread state, which SMH rejects")
 class ChatBench {
 
   @Benchmark
   def chat(benchState: BenchState, threadParams: ThreadParams): Unit =
     if reactives.SelectedScheduler.candidate.scheduler != reactives.scheduler.LevelbasedVariants.unmanaged then {
-      benchState.clients(threadParams.getThreadIndex).fire("hello")
+      benchState.clients(threadParams.getThreadIndex()).fire("hello")
     } else {
-      val ti    = threadParams.getThreadIndex
+      val ti    = threadParams.getThreadIndex()
       val locks = benchState.locks
       val room1 = math.min(ti % locks.length, (ti + locks.length / 2) % locks.length)
       val room2 = math.max(ti % locks.length, (ti + locks.length / 2) % locks.length)
       locks(room1).lock()
       locks(room2).lock()
       try
-          benchState.clients(threadParams.getThreadIndex).fire("hello")
+          benchState.clients(threadParams.getThreadIndex()).fire("hello")
       finally {
         locks(room2).unlock()
         locks(room1).unlock()
@@ -50,7 +52,7 @@ class BenchState {
   def setup(params: BenchmarkParams, engineParam: EngineParam, size: Size, work: Workload): Unit = {
     engine = engineParam.engine
 
-    val threads = params.getThreads
+    val threads = params.getThreads()
 
     cs = new ChatServer[stableEngine.type]()(stableEngine)
     Range(0, size.size).foreach(cs.create)

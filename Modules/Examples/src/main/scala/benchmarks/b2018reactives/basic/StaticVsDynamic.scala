@@ -1,6 +1,7 @@
 package benchmarks.b2018reactives.basic
 
 import benchmarks.b2018reactives.{EngineParam, Step}
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
 
 import java.util.concurrent.TimeUnit
@@ -13,6 +14,7 @@ import java.util.concurrent.locks.ReadWriteLock
 @Fork(3)
 @Threads(1)
 @State(Scope.Thread)
+@Platforms(Array(Platform.JVM, Platform.Native), reason = "Uses ReadWriteLock, not available on Scala.js")
 class StaticVsDynamic {
 
   var engine: reactives.default.type = scala.compiletime.uninitialized

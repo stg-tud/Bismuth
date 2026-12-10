@@ -13,4 +13,5 @@ addSbtPlugin("com.github.sbt" % "sbt-pgp" % "2.4.0")
 
 // tooling
 addSbtPlugin("pl.project13.scala" % "sbt-jmh"      % "0.4.8")
+addSbtPlugin("io.github.wojciechmazur" % "sbt-microbench" % "1.0.0")
 addSbtPlugin("ch.epfl.scala"      % "sbt-scalafix" % "0.14.10")

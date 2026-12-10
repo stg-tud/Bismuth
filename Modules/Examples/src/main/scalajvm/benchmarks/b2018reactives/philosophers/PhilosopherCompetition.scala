@@ -23,7 +23,7 @@ class PhilosopherCompetition {
   @Benchmark
   def eat(comp: Competition, params: ThreadParams): Unit = {
     import comp.stableTable.Seating
-    val myBlock = comp.blocks(params.getThreadIndex % comp.blocks.length)
+    val myBlock = comp.blocks(params.getThreadIndex() % comp.blocks.length)
     val bo      = new Backoff()
     while {
       val seating: Seating = myBlock(ThreadLocalRandom.current().nextInt(myBlock.length))
@@ -113,8 +113,8 @@ class Competition extends BusyThreads {
       case "other"   => new OtherHalfDynamicPhilosopherTable(philosophers, work.work)(engineParam.engine)
     }
     blocks = (layout match {
-      case "alternating" => deal(stableTable.seatings.toList, math.min(params.getThreads, philosophers))
-      case "noconflict"  => deal(stableTable.seatings.sliding(4, 4).map(_.head).toList, params.getThreads)
+      case "alternating" => deal(stableTable.seatings.toList, math.min(params.getThreads(), philosophers))
+      case "noconflict"  => deal(stableTable.seatings.sliding(4, 4).map(_.head).toList, params.getThreads())
       case "random"      => List(stableTable.seatings)
     }).map(_.toArray).toArray
   }

@@ -1,9 +1,10 @@
 package benchmarks.b2018reactives.simple
 
 import benchmarks.b2018reactives.philosophers.BusyThreads
-import benchmarks.b2018reactives.{EngineParam, Workload}
+import benchmarks.b2018reactives.{EngineParam, Step, Workload}
+import microbench.{Platform, Platforms}
 import org.openjdk.jmh.annotations.*
-import reactives.core.CreationTicket
+import org.openjdk.jmh.infra.{BenchmarkParams, ThreadParams}
 
 import java.util.concurrent.TimeUnit
 
@@ -14,36 +15,24 @@ import java.util.concurrent.TimeUnit
 @Fork(1)
 @Threads(1)
 @State(Scope.Benchmark)
-class SignalMapGrid extends BusyThreads {
+@Platforms(Array(Platform.JVM), reason = "Scope.Benchmark state depends on Scope.Thread state, which SMH rejects")
+class SingleNodeContentionProfiling extends BusyThreads {
   var engine: reactives.default.type = scala.compiletime.uninitialized
   final lazy val stableEngine        = engine
   import stableEngine.*
 
-  var source: Var[Int]        = scala.compiletime.uninitialized
-  var leafs: Seq[Signal[Int]] = scala.compiletime.uninitialized
-  @Param(Array("1", "4", "16"))
-  var width: Int = scala.compiletime.uninitialized
-  @Param(Array("1", "4", "16"))
-  var depth: Int = scala.compiletime.uninitialized
+  var sources: Array[Var[Int]] = scala.compiletime.uninitialized
+  var node: Signal[Unit]       = scala.compiletime.uninitialized
 
   @Setup(Level.Iteration)
-  def setup(engineParam: EngineParam, work: Workload): Unit = {
+  def setup(params: BenchmarkParams, step: Step, engineParam: EngineParam, work: Workload): Unit = {
     engine = engineParam.engine
-    source = Var(0)
-    leafs =
-      for w <- 1 to width yield {
-        var result: Signal[Int] = source
-        for d <- 1 to depth do
-            result =
-              result.map { v =>
-                work.consume(); v + 1
-              }(using CreationTicket.fromName(s"map-$w-$d"))
-        result
-      }
+    sources = Array.fill(params.getThreads())(Var(step.run()))
+    node = Signal.static(sources.toSeq*)(_ => work.consume())
   }
 
   @Benchmark
-  def run(): Unit = source.transform(_ + 1)
+  def run(threadParams: ThreadParams, step: Step): Unit = sources(threadParams.getThreadIndex()).set(step.run())
 
 //  @TearDown(Level.Trial) def printStats(p: BenchmarkParams): Unit = {
 //    println()
@@ -62,7 +51,7 @@ class SignalMapGrid extends BusyThreads {
 //    val it = map.entrySet().iterator()
 //    while (it.hasNext) {
 //      val entry = it.next()
-//      println(s"${p.getThreads}\t$phase\t$kind\t${entry.getKey}\t${entry.getValue}")
+//      println(s"${p.getThreads()}\t$phase\t$kind\t${entry.getKey}\t${entry.getValue}")
 //    }
 //    map.clear()
 //  }
