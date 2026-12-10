@@ -146,6 +146,7 @@ lazy val channels = projectMatrix.in(file("Modules/Channels"))
   */
 lazy val examples = projectMatrix.in(file("Modules/Examples"))
   .dependsOn(
+    blake3,
     reactives,
     rdts,
     lore,
