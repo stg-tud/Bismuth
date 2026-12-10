@@ -1,6 +1,6 @@
-package benchmarks.taskapp
+package benchmarks.b2026taskapp
 
-import benchmarks.taskapp.TaskApp.Task
+import benchmarks.b2026taskapp.TaskApp.Task
 import rdts.time.Dot
 
 sealed trait TaskAppInteraction

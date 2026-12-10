@@ -1,6 +1,6 @@
-package benchmarks.taskapp
+package benchmarks.b2026taskapp
 
-import benchmarks.taskapp.TaskApp.{App, Entry, given}
+import benchmarks.b2026taskapp.TaskApp.{App, Entry, given}
 import org.openjdk.jol.info.GraphLayout
 import rdts.base.ReplicaId
 import rdts.datatypes.{LastWriterWins, ReplicatedTree}

@@ -1,6 +1,6 @@
-package benchmarks.taskapp
+package benchmarks.b2026taskapp
 
-import benchmarks.taskapp.TaskApp.{Entry, Task}
+import benchmarks.b2026taskapp.TaskApp.{Entry, Task}
 import rdts.datatypes.{ReplicatedTree, LastWriterWins as LWW}
 import rdts.time.Dot
 

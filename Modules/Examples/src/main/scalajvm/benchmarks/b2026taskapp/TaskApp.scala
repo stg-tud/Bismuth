@@ -1,4 +1,4 @@
-package benchmarks.taskapp
+package benchmarks.b2026taskapp
 
 import rdts.base.{Bottom, Lattice, ReplicaId}
 import rdts.datatypes.{ReplicatedTree, LastWriterWins as LWW}
