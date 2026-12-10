@@ -1,1 +1,0 @@
-import{t as e}from"./main.BrtarQzb.js";e(document.body.dataset.app);

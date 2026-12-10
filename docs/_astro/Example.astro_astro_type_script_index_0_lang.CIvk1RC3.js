@@ -1,0 +1,1 @@
+import{t as e}from"./main.B7MYxkpG.js";e(document.body.dataset.app);
