@@ -27,6 +27,7 @@ def jsoniterScala = Seq(
 )
 
 lazy val bismuth = project.in(file(".")).aggregate(
+  blake3,
   channels.js(s3v),
   channels.jvm(s3v),
   examples.js(s3v),
@@ -62,6 +63,45 @@ lazy val publishedProjects =
     .settings(publishSonatype, publish / skip := true)
 
 // projects in alphabetical order
+
+/** BLAKE3 via the C implementation: the module downloads the pinned upstream release, compiles it for the host platform,
+  * packages it as a classpath resource and exposes it to Scala through the FFM API.
+  */
+lazy val blake3Library = taskKey[File]("compiles the BLAKE3 C library for the host platform")
+
+lazy val blake3 = project.in(file("Modules/Blake3"))
+  .settings(
+    // java.lang.foreign (FFM) is final since JDK 22, and -java-output-version also hides newer JDK APIs, so this module
+    // needs a newer output version than the build-wide default. Replace the inherited value instead of appending to it,
+    // because scalac warns when the option is passed twice, which is fatal under -Werror.
+    Seq(Compile / compile, Test / compile).map(c =>
+      c / scalacOptions ~= (_.filterNot(_.startsWith("-java-output-version")) :+ "-java-output-version:25")
+    ),
+    blake3Library := Def.uncached {
+      Blake3Native.library(
+        shimDir = baseDirectory.value / "src" / "main" / "c",
+        workDir = target.value,
+        cacheDir = streams.value.cacheDirectory,
+        compiler = sys.env.getOrElse("CC", "cc"),
+        extraCFlags = Seq.empty,
+        log = streams.value.log,
+      )
+    },
+    // ship the library as native/<os>-<arch>/libblake3.* so that Blake3 can load it from the classpath
+    Compile / resourceGenerators += Def.task {
+      val lib  = blake3Library.value
+      val dest = (Compile / resourceManaged).value / "native" /
+        Blake3Target.platform(Blake3Target.hostOs, Blake3Target.hostArch) / lib.getName
+      sbt.io.IO.copyFile(lib, dest, preserveLastModified = true)
+      Seq(dest)
+    }.taskValue,
+    // FFM downcalls are restricted operations: tests run in-process, where the flag from .jvmopts applies
+    libraryDependencies ++= Seq(
+      "org.scalameta" %% "munit" % "1.3.6" % Test,
+      // independent implementation to check our digests against
+      "pt.kcry" %% "blake3" % "3.1.2" % Test,
+    ),
+  )
 
 lazy val channels = projectMatrix.in(file("Modules/Channels"))
   .dependsOn(rdts % "compile->compile;test->test")
