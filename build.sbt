@@ -6,8 +6,6 @@ scalaVersion := s3v
 Settings.strictScalacFlags
 Settings.javaOutputVersion(21)
 
-
-
 libraryDependencies ++= Seq(
   "org.scalameta" %% "munit"            % "1.3.6" % Test,
   "org.scalameta" %% "munit-scalacheck" % "1.3.1" % Test,
@@ -27,7 +25,8 @@ def jsoniterScala = Seq(
 )
 
 lazy val bismuth = project.in(file(".")).aggregate(
-  blake3,
+  blake3.js(s3v),
+  blake3.jvm(s3v),
   channels.js(s3v),
   channels.jvm(s3v),
   examples.js(s3v),
@@ -64,43 +63,51 @@ lazy val publishedProjects =
 
 // projects in alphabetical order
 
-/** BLAKE3 via the C implementation: the module downloads the pinned upstream release, compiles it for the host platform,
-  * packages it as a classpath resource and exposes it to Scala through the FFM API.
+/** BLAKE3 via the C implementation on the JVM: the module downloads the pinned upstream release, compiles it for the
+  * host platform, packages it as a classpath resource and exposes it to Scala through the FFM API.
+  * On Scala.js, the same API is polyfilled with the pure Scala implementation `pt.kcry:blake3`.
   */
 lazy val blake3Library = taskKey[File]("compiles the BLAKE3 C library for the host platform")
 
-lazy val blake3 = project.in(file("Modules/Blake3"))
+lazy val blake3 = projectMatrix.in(file("Modules/Blake3"))
   .settings(
-    // java.lang.foreign (FFM) is final since JDK 22, and -java-output-version also hides newer JDK APIs, so this module
-    // needs a newer output version than the build-wide default. Replace the inherited value instead of appending to it,
-    // because scalac warns when the option is passed twice, which is fatal under -Werror.
-    Seq(Compile / compile, Test / compile).map(c =>
-      c / scalacOptions ~= (_.filterNot(_.startsWith("-java-output-version")) :+ "-java-output-version:25")
-    ),
-    blake3Library := Def.uncached {
-      Blake3Native.library(
-        shimDir = baseDirectory.value / "src" / "main" / "c",
-        workDir = target.value,
-        cacheDir = streams.value.cacheDirectory,
-        compiler = sys.env.getOrElse("CC", "cc"),
-        extraCFlags = Seq.empty,
-        log = streams.value.log,
-      )
-    },
-    // ship the library as native/<os>-<arch>/libblake3.* so that Blake3 can load it from the classpath
-    Compile / resourceGenerators += Def.task {
-      val lib  = blake3Library.value
-      val dest = (Compile / resourceManaged).value / "native" /
-        Blake3Target.platform(Blake3Target.hostOs, Blake3Target.hostArch) / lib.getName
-      sbt.io.IO.copyFile(lib, dest, preserveLastModified = true)
-      Seq(dest)
-    }.taskValue,
-    // FFM downcalls are restricted operations: tests run in-process, where the flag from .jvmopts applies
-    libraryDependencies ++= Seq(
-      "org.scalameta" %% "munit" % "1.3.6" % Test,
+    libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test,
+  )
+  .jvmPlatform(
+    scalaVersions = Seq(s3v),
+    settings = Def.settings(
+      Seq(Compile / compile, Test / compile).map(c =>
+        c / scalacOptions ~= (_.filterNot(_.startsWith("-java-output-version")) :+ "-java-output-version:25")
+      ),
+      blake3Library := Def.uncached {
+        Blake3Native.library(
+          // matrix rows have their baseDirectory under .sbt/matrix, so anchor to the module dir instead
+          shimDir = projectMatrixBaseDirectory.value / "src" / "main" / "c",
+          workDir = target.value,
+          cacheDir = streams.value.cacheDirectory,
+          compiler = sys.env.getOrElse("CC", "cc"),
+          extraCFlags = Seq.empty,
+          log = streams.value.log,
+        )
+      },
+      // ship the library as native/<os>-<arch>/libblake3.* so that Blake3 can load it from the classpath
+      Compile / resourceGenerators += Def.task {
+        val lib  = blake3Library.value
+        val dest = (Compile / resourceManaged).value / "native" /
+          Blake3Target.platform(Blake3Target.hostOs, Blake3Target.hostArch) / lib.getName
+        sbt.io.IO.copyFile(lib, dest, preserveLastModified = true)
+        Seq(dest)
+      }.taskValue,
+      // FFM downcalls are restricted operations: tests run in-process, where the flag from .jvmopts applies
       // independent implementation to check our digests against
-      "pt.kcry" %% "blake3" % "3.1.2" % Test,
-    ),
+      libraryDependencies += "pt.kcry" %% "blake3" % "3.1.2" % Test,
+    )
+  )
+  .jsPlatform(
+    scalaVersions = Seq(s3v),
+    settings = Seq(
+      libraryDependencies += "pt.kcry" %% "blake3" % "3.1.2",
+    )
   )
 
 lazy val channels = projectMatrix.in(file("Modules/Channels"))

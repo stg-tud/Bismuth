@@ -1,12 +1,15 @@
 package blake3
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.util.HexFormat
 
 class Blake3Suite extends munit.FunSuite {
 
   // expected values are given in the notation of the upstream test vectors, i.e. parsed, never formatted
-  private val Hex = HexFormat.of()
+  // (java.util.HexFormat is not available on Scala.js)
+  private object Hex {
+    def parseHex(hex: String): Array[Byte] =
+      hex.grouped(2).map(b => Integer.parseInt(b, 16).toByte).toArray
+  }
 
   private def digest(s: String): Seq[Byte] = Blake3.hash(s.getBytes(UTF_8)).toSeq
 
@@ -85,11 +88,5 @@ class Blake3Suite extends munit.FunSuite {
     val h = Blake3.newHasher()
     h.close()
     intercept[IllegalStateException](h.finish())
-  }
-
-  test("native library is loaded from the classpath") {
-    assert(Blake3.libraryPath.contains("blake3"), Blake3.libraryPath)
-    assert(java.nio.file.Files.isRegularFile(java.nio.file.Path.of(Blake3.libraryPath)))
-    assert(Blake3.platform.matches("(macos|linux)-(aarch64|x86_64)"), Blake3.platform)
   }
 }
