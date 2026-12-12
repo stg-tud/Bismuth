@@ -16,7 +16,7 @@ import scala.collection.Searching.{Found, InsertionPoint}
   * Each node is identified by the BLAKE3 hash of its keys, values, and child hashes,
   * thus two trees (or subtrees) with the same contents have the same hash.
   *
-  * The [[Ordering]] of keys must be consistent with the [[Encoder]]: keys that compare equal must have the same encoding.
+  * The [[Ordering]] of keys must be consistent with the [[rdts.experiments.MerkleSearchTree.Encoder]]: keys that compare equal must have the same encoding.
   *
   * If `V` is a lattice, then the tree is a lattice as well, with pointwise merging of values.
   * Use [[mergeValue]] or [[update]] (not [[put]] or [[remove]]) to keep modifications monotonic.

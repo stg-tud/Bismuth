@@ -11,7 +11,7 @@ import rdts.time.Dots
 import scala.compiletime.summonAll
 import scala.deriving.Mirror
 
-/** A [[Permits]] that can additionally remove the parts of a delta that are not permitted. */
+/** A [[rdts.filters.Permits]] that can additionally remove the parts of a delta that are not permitted. */
 trait Filter[T] extends Permits[T] {
   def filter(delta: T, permission: PermissionTree): T
 }

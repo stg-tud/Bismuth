@@ -10,7 +10,7 @@ import java.security.{KeyPair, PublicKey}
   * vendored RFC 8032 implementation on Scala.js and Scala Native; signatures are identical.
   *
   * The JDK key pair ([[identityKey]], [[getPublicKey]]) is only available on the JVM. TLS material for this identity is
-  * derived by [[channels.connection.tls.Tls]].
+  * derived by `channels.connection.tls.Tls` (JVM only).
   */
 final class Ed25519PrivateIdentity private (seed: Array[Byte]) extends PrivateIdentity {
 
