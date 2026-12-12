@@ -1,35 +1,39 @@
-// Ingests html produced by scitzen with `scitzen-template.html.scim`.
-// The template emits only <title>, an optional <nav id="scitzen-toc">, and <main id="scitzen-content">.
+// Reads the articles that scitzen writes with `scitzen compile --html --html-metadata` (see integrations/scitzen.mjs):
+// <article>.html contains only the body (scitzen-template.html.scim), <article>.json the metadata.
 import fs from "node:fs";
 import path from "node:path";
 
-// relative to the Website/ folder (astro runs with Website/ as cwd)
-const scitzenOut = path.resolve(process.env.SCITZEN_OUT ?? "documentation/scitzen.out/web");
+// set by integrations/scitzen.mjs
+const scitzenOut: string = import.meta.env.SCITZEN_OUT;
 
-export interface ScitzenDoc {
+/** mirrors scitzen.cli.HtmlMetadata.Metadata */
+export interface ScitzenMetadata {
 	title: string;
-	toc?: string;
+	language: string;
+	/** project relative path of the source document */
+	source: string;
+	/** file name of the html, next to the json */
+	html: string;
+	toc: { level: number; id: string; title: string }[];
+	flags: { hardwrap: boolean; justify: boolean; sectionNumbers: boolean };
+	features: string[];
+}
+
+export interface ScitzenDoc extends ScitzenMetadata {
+	/** rendered article body, links are relative to the position of `<article>.html` */
 	content: string;
-	mainClass: string;
 }
 
-function pick(html: string, re: RegExp): string | undefined {
-	return re.exec(html)?.[1];
-}
-
-/** scitzen links are relative and position independent, so the content is used unchanged */
-export function loadDoc(file: string): ScitzenDoc {
-	const full = path.join(scitzenOut, file);
+export function loadDoc(article: string): ScitzenDoc {
+	const full = path.join(scitzenOut, `${article}.json`);
 	if (!fs.existsSync(full)) {
-		throw new Error(`scitzen output missing: ${full} – run \`just websiteServe\` or \`just websiteDeploy\``);
+		throw new Error(`scitzen output missing: ${full} – is »${article}« the title of an article in documentation/?`);
 	}
-	const html = fs.readFileSync(full, "utf8");
-	const content = pick(html, /<main id="scitzen-content"[^>]*>([\s\S]*)<\/main>/);
-	if (content === undefined) throw new Error(`${file} was not built with Website/scitzen-template.html.scim`);
-	return {
-		title: pick(html, /<title>([\s\S]*?)<\/title>/)?.trim() ?? file,
-		toc: pick(html, /<nav id="scitzen-toc">([\s\S]*?)<\/nav>/),
-		mainClass: pick(html, /<main id="scitzen-content" class="([^"]*)"/) ?? "",
-		content,
-	};
+	const metadata: ScitzenMetadata = JSON.parse(fs.readFileSync(full, "utf8"));
+	return { ...metadata, content: fs.readFileSync(path.join(scitzenOut, metadata.html), "utf8") };
+}
+
+/** css classes that correspond to the render flags of the article */
+export function flagClasses(doc: ScitzenDoc) {
+	return { "numbered-sections": doc.flags.sectionNumbers, hardwrap: doc.flags.hardwrap, justify: doc.flags.justify };
 }

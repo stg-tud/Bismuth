@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import { changelog, manuals } from "../../data/site";
-import { loadDoc } from "../../lib/scitzen";
+import { flagClasses, loadDoc } from "../../lib/scitzen";
 import "../../styles/scitzen.css";
 
 // with build.format "preserve" this renders to documentation/<article>.html
@@ -9,21 +9,30 @@ export function getStaticPaths() {
 	return [...manuals, changelog].map((article) => ({ params: { article } }));
 }
 
-const doc = loadDoc(`${Astro.params.article}.html`);
+const doc = loadDoc(Astro.params.article);
+const classes = flagClasses(doc);
 ---
 
 <Base title={doc.title}>
 	<div class="container doc-layout">
 		{
-			doc.toc && (
+			doc.toc.length > 1 && (
 				<aside class="doc-toc">
 					<details open>
 						<summary>Contents</summary>
-						<nav class:list={[{ "numbered-sections": doc.mainClass.includes("numbered-sections") }]} set:html={doc.toc} />
+						<nav class:list={[classes]}>
+							<ul>
+								{doc.toc.map((entry) => (
+									<li class={`h${entry.level}`}>
+										<a href={`#${entry.id}`}>{entry.title}</a>
+									</li>
+								))}
+							</ul>
+						</nav>
 					</details>
 				</aside>
 			)
 		}
-		<article class:list={["doc-content", doc.mainClass]} set:html={doc.content} />
+		<article class:list={["doc-content", classes]} lang={doc.language} set:html={doc.content} />
 	</div>
 </Base>
