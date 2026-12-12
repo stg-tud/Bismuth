@@ -21,16 +21,22 @@ export default function scitzen() {
 	/** final outputs, passed to src/lib/scitzen.ts as `import.meta.env.SCITZEN_OUT` */
 	const out = path.join(website, "target/scitzen");
 	const template = path.join(website, "scitzen-template.html.scim");
+	/** coursier launcher of a pinned scitzen version, regenerate with:
+	 * cs bootstrap de.rmgk.scitzen:scitzen_3:<version> -M scitzen.cli.ScitzenCommandline -f -o scitzen \
+	 *   --java-opt --sun-misc-unsafe-memory-access=allow --java-opt --enable-native-access=ALL-UNNAMED \
+	 *   --java-opt -XX:TieredStopAtLevel=1 --java-opt -XX:+UseParallelGC
+	 */
+	const launcher = path.join(website, "scitzen");
 
 	/** compiles a single file (relative to documentation/; non-article files select nothing), or the whole project if `target` is "." */
 	async function compile(logger, target = ".") {
 		const start = Date.now();
 		try {
 			// scitzen writes warnings to stderr when not attached to a terminal
-			const { stderr } = await run("scitzen", ["compile", "--html", "--html-metadata", "--html-template", template, "--output", out, target], { cwd: docs });
+			const { stderr } = await run(launcher, ["compile", "--html", "--html-metadata", "--html-template", template, "--output", out, target], { cwd: docs });
 			if (stderr.trim()) logger.warn(stderr.trim());
 		} catch (e) {
-			const reason = e.code === "ENOENT" ? "`scitzen` not found on PATH" : `${e.stderr || e.stdout || e.message}`.trim();
+			const reason = e.code === "ENOENT" ? `launcher ${launcher} missing` : `${e.stderr || e.stdout || e.message}`.trim();
 			logger.error(`compiling documentation/ failed: ${reason}`);
 			return false;
 		}
