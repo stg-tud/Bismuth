@@ -40,7 +40,7 @@ class NioTCPAbortTest extends munit.FunSuite {
     done.future
       .flatMap(_ => Future.successful(assert(true)))
       .transform { result =>
-        ec.shutdownNow()
+        ec.shutdown() // not shutdownNow: this runs on a pool thread, interrupting it breaks reporting to sbt
         result
       }
   }
@@ -80,7 +80,7 @@ class NioTCPAbortRegressionTest extends munit.FunSuite {
       }
       .flatMap(_ => laterWork.future)
       .transform { result =>
-        ec.shutdownNow()
+        ec.shutdown() // not shutdownNow: this runs on a pool thread, interrupting it breaks reporting to sbt
         result
       }
   }
