@@ -28,6 +28,13 @@ object deltalens {
         modifyAllImpl('obj, 'path, 'paths)
       }
 
+      /** `obj`, except where `update` is not `Bottom.empty`, see [[PatchMacro]] for the rules per type.
+        *
+        * `obj.patch(obj.deltaModify(path).using(f))` is `obj.modify(path).using(f)` (as quicklens would do it),
+        * except that a value set to its bottom is indistinguishable from an untouched one and keeps its old value.
+        */
+      inline def patch(update: S): S = ${ PatchMacro.patch('obj, 'update) }
+
   case class PathModify[S, A](obj: S, f: (A => A) => S) {
 
     /** Transform the value of the field(s) using the given function.
