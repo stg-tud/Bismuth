@@ -1,5 +1,6 @@
 package test.rdts.deltalens.quicklens
 
+import rdts.base.Bottom
 import rdts.syntax.deltalens.*
 
 import scala.annotation.{nowarn, unused}
@@ -15,8 +16,11 @@ class SecondParamListTest extends munit.FunSuite {
     val state1 = State(true)(using d)
 
     given dd: Double = d
-    val state2       = state1.modify(_.inside).setTo(true)
+    // no Mirror for classes with a second parameter list
+    given Bottom[State] = Bottom.provide(State(false))
+    val state2       = state1.deltaModify(_.inside).setTo(true)
 
+    // equality only considers the first parameter list
     assertEquals(state1, state2)
   }
 
@@ -30,6 +34,6 @@ class SecondParamListTest extends munit.FunSuite {
 
     @unused given dd: Double = d
 
-    assert(compileErrors("state1.modify(_.inside).setTo(true)").nonEmpty)
+    assert(compileErrors("state1.deltaModify(_.inside).setTo(true)").nonEmpty)
   }
 }

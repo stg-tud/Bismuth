@@ -318,7 +318,7 @@ class DeltaModifyTest extends munit.FunSuite {
   // ── deltaModifyLens ─────────────────────────────────────────────────────────────
 
   test("deltaModifyLens produces a PathLazyModify with delta semantics") {
-    val lens = modifyLens[Person].delta(_.address.street)
+    val lens = modifyLens[Person](_.address.street)
     val res  = lens.using(_.toUpperCase)(alice)
 
     assertEquals(res, Person("BOTTOM", 42, Address("MAIN ST", 42)))
@@ -326,22 +326,21 @@ class DeltaModifyTest extends munit.FunSuite {
 
   test("deltaModifyLens can be composed with andThenModify") {
     // Compose two delta lenses: first navigate into address, then into street of that address
-    val addressLens = modifyLens[Person].delta(_.address)
-    val streetLens  = modifyLens[Address].apply(_.street)
+    val addressLens = modifyLens[Person](_.address)
+    val streetLens  = modifyLens[Address](_.street)
     val composed    = addressLens.andThenModify(streetLens)
 
     val res = composed.using(_.toUpperCase)(alice)
 
-    // The outer delta blanks out Person fields not on the path, so `name`/`age` become bool.
-    // The inner (non-delta) modify targets `street` inside the already-navigated address;
-    // it preserves the other address fields (zip unchanged).
-    assertEquals(res, Person("BOTTOM", 42, Address("MAIN ST", 12345)))
+    // The outer delta blanks out Person fields not on the path, so `name`/`age` become bottom.
+    // The inner delta then blanks out the address fields not on its path, so `zip` becomes bottom as well.
+    assertEquals(res, Person("BOTTOM", 42, Address("MAIN ST", 42)))
   }
 
   // ── deltaModifyAllLens ──────────────────────────────────────────────────────────
 
   test("deltaModifyAllLens produces a multi-path delta lens") {
-    val lens = modifyAllLens[Person].delta(_.name, _.address.street)
+    val lens = modifyAllLens[Person](_.name, _.address.street)
     val res  = lens.using(_.toUpperCase)(alice)
 
     assertEquals(res, Person("ALICE", 42, Address("MAIN ST", 42)))

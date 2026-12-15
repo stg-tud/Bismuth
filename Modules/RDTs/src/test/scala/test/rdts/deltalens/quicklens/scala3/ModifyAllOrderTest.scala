@@ -1,5 +1,7 @@
 package test.rdts.deltalens.quicklens.scala3
 
+import rdts.base.Bottom
+import test.rdts.deltalens.quicklens.given
 import rdts.syntax.deltalens.*
 
 class ModifyAllOrderTest extends munit.FunSuite {
@@ -8,10 +10,11 @@ class ModifyAllOrderTest extends munit.FunSuite {
   test("apply modifications in the correct order if child is first") {
     val lst: Cons = Cons.fromList(List(1, 2, 3)).get
 
-    val expected: Cons = Cons.fromList(List(1, 2, 4)).get
+    // the head of the root is not on any path, so it is bottom
+    val expected: Cons = Cons.fromList(List(0, 2, 4)).get
 
     val res = lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each.tail.each,
         _.tail.each
       )
@@ -29,10 +32,11 @@ class ModifyAllOrderTest extends munit.FunSuite {
   test("apply modifications in the correct order if parent is first") {
     val lst: Cons = Cons.fromList(List(1, 2, 3)).get
 
-    val expected: Cons = Cons.fromList(List(1, 3, 4)).get
+    // the head of the root is not on any path, so it is bottom
+    val expected: Cons = Cons.fromList(List(0, 3, 4)).get
 
     val res = lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each,
         _.tail.each.tail.each
       )
@@ -50,10 +54,11 @@ class ModifyAllOrderTest extends munit.FunSuite {
   test("apply modifications in the correct order: child, parent, child") {
     val lst: Cons = Cons.fromList(List(1, 2, 3)).get
 
-    val expected: Cons = Cons.fromList(List(1, 3, 5)).get
+    // the head of the root is not on any path, so it is bottom
+    val expected: Cons = Cons.fromList(List(0, 3, 5)).get
 
     val res = lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each.tail.each,
         _.tail.each,
         _.tail.each.tail.each
@@ -72,10 +77,11 @@ class ModifyAllOrderTest extends munit.FunSuite {
   test("apply modifications in the correct order: child, child, parent") {
     val lst: Cons = Cons.fromList(List(1, 2, 3)).get
 
-    val expected: Cons = Cons.fromList(List(1, 2, 5)).get
+    // the head of the root is not on any path, so it is bottom
+    val expected: Cons = Cons.fromList(List(0, 2, 5)).get
 
     val res = lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each.tail.each,
         _.tail.each.tail.each,
         _.tail.each
@@ -94,10 +100,11 @@ class ModifyAllOrderTest extends munit.FunSuite {
   test("apply modifications in the correct order on option: child, child, parent") {
     val lst: Option[Cons] = Cons.fromList(List(1, 2, 3))
 
-    val expected: Option[Cons] = Cons.fromList(List(1, 2, 5))
+    // the head of the root is not on any path, so it is bottom
+    val expected: Option[Cons] = Cons.fromList(List(0, 2, 5))
 
     val res = lst
-      .modifyAll(
+      .deltaModifyAll(
         _.each.tail.each.tail.each,
         _.each.tail.each.tail.each,
         _.each.tail.each
@@ -116,10 +123,11 @@ class ModifyAllOrderTest extends munit.FunSuite {
   test("apply modifications in the correct order on option: child, parent, child") {
     val lst: Option[Cons] = Cons.fromList(List(1, 2, 3))
 
-    val expected: Option[Cons] = Cons.fromList(List(1, 3, 5))
+    // the head of the root is not on any path, so it is bottom
+    val expected: Option[Cons] = Cons.fromList(List(0, 3, 5))
 
     val res = lst
-      .modifyAll(
+      .deltaModifyAll(
         _.each.tail.each.tail.each,
         _.each.tail.each,
         _.each.tail.each.tail.each
@@ -137,7 +145,7 @@ class ModifyAllOrderTest extends munit.FunSuite {
 }
 
 object ModifyAllOrderTest {
-  case class Cons(head: Int, tail: Option[Cons])
+  case class Cons(head: Int, tail: Option[Cons]) derives Bottom
 
   object Cons {
     def fromList(list: List[Int]): Option[Cons] = list match {

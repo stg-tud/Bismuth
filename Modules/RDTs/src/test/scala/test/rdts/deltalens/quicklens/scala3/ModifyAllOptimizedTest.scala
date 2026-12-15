@@ -1,5 +1,7 @@
 package test.rdts.deltalens.quicklens.scala3
 
+import rdts.base.Bottom
+import test.rdts.deltalens.quicklens.given
 import rdts.syntax.deltalens.*
 
 class ModifyAllOptimizedTest extends munit.FunSuite {
@@ -15,7 +17,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: Cons = Cons.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.head
       )
       .using(_ + 1)
@@ -27,7 +29,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: Cons = Cons.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.head,
         _.tail.each.head
       )
@@ -40,7 +42,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: Cons = Cons.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.head,
         _.tail.each.head,
         _.tail.each.tail.each.head
@@ -54,7 +56,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: Cons = Cons.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each.tail.each.head,
         _.tail.each.tail.each.tail.each.head
       )
@@ -67,7 +69,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: Cons = Cons.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail,
         _.tail.each.tail,
         _.tail,
@@ -85,7 +87,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: Cons = Cons.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail,
         _.tail.each.tail,
         _.tail.each.tail,
@@ -103,7 +105,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: Cons = Cons.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail,
         _.tail.each.tail.each.tail,
         _.tail.each.tail,
@@ -123,7 +125,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: ConsOpt = ConsOpt.fromList(List(1, 2, 3)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each.head,
         _.tail.each.tail.each.head
       )
@@ -136,7 +138,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: ConsOpt = ConsOpt.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each.head,
         _.tail.each.tail.each.head
       )
@@ -149,7 +151,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
     val lst: ConsOpt = ConsOpt.fromList(List(1, 2, 3, 4, 5, 6)).get
 
     lst
-      .modifyAll(
+      .deltaModifyAll(
         _.tail.each.tail.each.head,
         _.tail.each.tail.each.tail.each.head
       )
@@ -161,7 +163,7 @@ class ModifyAllOptimizedTest extends munit.FunSuite {
 
 object ModifyAllOptimizedTest {
 
-  case class Cons(head: Int, tail: Option[Cons]) {
+  case class Cons(head: Int, tail: Option[Cons]) derives Bottom {
     def copy(head: Int = head, tail: Option[Cons] = tail): Cons = {
       Cons.copyCount = Cons.copyCount + 1
       Cons(head, tail)
@@ -181,11 +183,12 @@ object ModifyAllOptimizedTest {
   }
   object Opt {
     var eachCount = 0
+    given optBottom[A]: Bottom[Opt[A]] = Bottom.provide(Nada)
   }
   case object Nada extends Opt[Nothing] {
     override def get: Nothing = ???
   }
-  case class Just[+A](val a: A) extends Opt[A] {
+  case class Just[+A](val a: A) extends Opt[A] derives Bottom {
     override def get: A                      = a
     override def equals(other: Any): Boolean = other match {
       case Just(a1) => a == a1
@@ -202,7 +205,7 @@ object ModifyAllOptimizedTest {
         }
   }
 
-  case class ConsOpt(head: Int, tail: Opt[ConsOpt]) {
+  case class ConsOpt(head: Int, tail: Opt[ConsOpt]) derives Bottom {
     def copy(head: Int = head, tail: Opt[ConsOpt] = tail): ConsOpt = {
       ConsOpt.copyCount = ConsOpt.copyCount + 1
       ConsOpt(head, tail)

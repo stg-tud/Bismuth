@@ -18,49 +18,46 @@ object QuicklensMacros {
 
   def from[T: Type, R: Type](f: Expr[T => R])(using Quotes): Expr[T] => Expr[R] = (x: Expr[T]) => '{ $f($x) }
 
-  def modifyLensApplyImpl[T, U](path: Expr[T => U], produceDelta: Boolean)(using
+  def modifyLensApplyImpl[T, U](path: Expr[T => U])(using
       Quotes,
       Type[T],
       Type[U]
   ): Expr[PathLazyModify[T, U]] = '{
     PathLazyModify { (t, mod) =>
       ${
-        toPathModify('t, modifyImpl('t, Seq(path), produceDelta))
+        toPathModify('t, modifyImpl('t, Seq(path)))
       }.using(mod)
     }
   }
 
   def modifyAllLensApplyImpl[T: Type, U: Type](
       path1: Expr[T => U],
-      paths: Expr[Seq[T => U]],
-      produceDelta: Boolean
+      paths: Expr[Seq[T => U]]
   )(using Quotes): Expr[PathLazyModify[T, U]] =
-    '{ PathLazyModify((t, mod) => ${ modifyAllImpl('t, path1, paths, produceDelta) }.using(mod)) }
+    '{ PathLazyModify((t, mod) => ${ modifyAllImpl('t, path1, paths) }.using(mod)) }
 
   def modifyAllImpl[S: Type, A: Type](
       obj: Expr[S],
       focus: Expr[S => A],
-      focusesExpr: Expr[Seq[S => A]],
-      produceDelta: Boolean
+      focusesExpr: Expr[Seq[S => A]]
   )(using Quotes): Expr[PathModify[S, A]] = {
     val focuses = focusesExpr match {
       case Varargs(args) => focus +: args
     }
 
-    val modF = modifyImpl(obj, focuses, produceDelta)
+    val modF = modifyImpl(obj, focuses)
 
     toPathModify(obj, modF)
   }
 
-  def toPathModifyFromFocus[S: Type, A: Type](obj: Expr[S], focus: Expr[S => A], produceDelta: Boolean)(using
+  def toPathModifyFromFocus[S: Type, A: Type](obj: Expr[S], focus: Expr[S => A])(using
       Quotes
   ): Expr[PathModify[S, A]] =
-    toPathModify(obj, modifyImpl(obj, Seq(focus), produceDelta))
+    toPathModify(obj, modifyImpl(obj, Seq(focus)))
 
   private def modifyImpl[S: Type, A: Type](
       obj: Expr[S],
-      focuses: Seq[Expr[S => A]],
-      produceDelta: Boolean
+      focuses: Seq[Expr[S => A]]
   )(using quotes: Quotes): Expr[(A => A) => S] = {
     import quotes.reflect.*
 
@@ -332,7 +329,7 @@ object QuicklensMacros {
         mod: Expr[A => A],
         obj: Term,
         fields: Seq[(PathSymbol.Field | PathSymbol.Extension, Seq[PathTree])],
-        /** In delta mode: the corresponding field of the parent's bottom, used instead of summoning a new bottom. */
+        /** The corresponding field of the parent's bottom, used instead of summoning a new bottom. */
         bottomHint: Option[Term],
         /** If false, produce a plain copy of `obj` instead of copying into a bottom. */
         delta: Boolean
@@ -521,7 +518,7 @@ object QuicklensMacros {
       paths.foldLeft(PathTree.empty) { (tree, path) => tree.add(path) }
 
     val res: (Expr[A => A] => Expr[S]) = (mod: Expr[A => A]) =>
-      Typed(mapToCopy(Symbol.spliceOwner, mod, obj.asTerm, pathTree, produceDelta), TypeTree.of[S]).asExpr.asInstanceOf[Expr[S]]
+      Typed(mapToCopy(Symbol.spliceOwner, mod, obj.asTerm, pathTree, delta = true), TypeTree.of[S]).asExpr.asInstanceOf[Expr[S]]
 
     to(res)
   }

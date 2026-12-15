@@ -24,8 +24,13 @@ class ModifyLazyTest extends munit.FunSuite {
     assertEquals(ml(a5), a5dup)
   }
 
-  test("leave a case class unchanged if the condition is flase") {
+  test("produce bottom if the condition is false") {
     val ml = modifyLens[A5](_.name).usingIf(false)(duplicate)
-    assertEquals(ml(a5), a5)
+    assertEquals(ml(a5), A5(""))
+  }
+
+  test("produce bottom if the value is not defined") {
+    assertEquals(modifyLens[A5](_.name).setToIfDefined(None)(a5), A5(""))
+    assertEquals(modifyLens[A5](_.name).setToIf(false)("mod")(a5), A5(""))
   }
 }

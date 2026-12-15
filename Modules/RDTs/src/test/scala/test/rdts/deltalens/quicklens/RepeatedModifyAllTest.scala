@@ -1,5 +1,6 @@
 package test.rdts.deltalens.quicklens
 
+import rdts.base.Bottom
 import rdts.syntax.deltalens.*
 
 class RepeatedModifyAllTest extends munit.FunSuite {
@@ -21,7 +22,7 @@ class RepeatedModifyAllTest extends munit.FunSuite {
     val c1e = C1(c2e)
 
     val res = c1
-      .modifyAll(
+      .deltaModifyAll(
         _.a.a.a.a.a.a,
         _.a.a.a.a.a.a,
         _.a.a.a.a.a.a,
@@ -53,7 +54,7 @@ class RepeatedModifyAllTest extends munit.FunSuite {
     val c1e = C1(c2e)
 
     val res = c1
-      .modifyAll(
+      .deltaModifyAll(
         _.a.a.a.a.a.a,
         _.a.a.a.a.a.a,
         _.a.a.a.a.a.a,
@@ -73,25 +74,25 @@ class RepeatedModifyAllTest extends munit.FunSuite {
 object RepeatedModifyAllTest {
   case class C1(
       a: C2
-  )
+  ) derives Bottom
 
   case class C2(
       a: C3
-  )
+  ) derives Bottom
 
   case class C3(
       a: C4
-  )
+  ) derives Bottom
 
   case class C4(
       a: C5
-  )
+  ) derives Bottom
 
   case class C5(
       a: C6
-  )
+  ) derives Bottom
 
   case class C6(
       a: Int
-  )
+  ) derives Bottom
 }

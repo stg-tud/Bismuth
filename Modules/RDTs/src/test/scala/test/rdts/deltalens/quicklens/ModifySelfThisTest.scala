@@ -1,22 +1,23 @@
 package test.rdts.deltalens.quicklens
 
+import rdts.base.Bottom
 import test.rdts.deltalens.quicklens.ModifySelfThisTest.*
 import rdts.syntax.deltalens.*
 
 object ModifySelfThisTest {
 
-  case class State(x: Int) { self =>
+  case class State(x: Int) derives Bottom { self =>
 
-    def mod: State = this.modify(_.x).setTo(1)
+    def mod: State = this.deltaModify(_.x).setTo(1)
   }
 
   trait A {
     def a: Unit
   }
 
-  case class State1(x: Int) extends A { self: A =>
+  case class State1(x: Int) extends A derives Bottom { self: A =>
 
-    def mod: State1 = this.modify(_.x).setTo(1)
+    def mod: State1 = this.deltaModify(_.x).setTo(1)
 
     def a: Unit = ()
   }

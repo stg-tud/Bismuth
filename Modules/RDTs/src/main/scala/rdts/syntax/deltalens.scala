@@ -1,5 +1,6 @@
 package rdts.syntax
 
+import rdts.base.Bottom
 import rdts.syntax.QuicklensMacros.*
 
 import scala.annotation.compileTimeOnly
@@ -9,34 +10,22 @@ import scala.reflect.ClassTag
 object deltalens {
 
   // #114: obj shouldn't be inline since we want to reference the parameter by-name, rather then embedding the whole
-  // expression whenever obj is used; this is especially important for chained .modify invocations
+  // expression whenever obj is used; this is especially important for chained .deltaModify invocations
   extension [S](obj: S)
-      /** Create an object allowing modifying the given (deeply nested) field accessible in a `case class` hierarchy via
+      /** Create a delta for modifying the given (deeply nested) field accessible in a `case class` hierarchy via
         * `path` on the given `obj`.
         *
-        * All modifications are side-effect free and create copies of the original objects.
+        * The result contains the modified field, all case class fields not on the path are replaced by their
+        * `Bottom.empty`.
         *
         * You can use `.each` to traverse options, lists, etc.
         */
-      inline def modify[A](inline path: S => A): PathModify[S, A] =
-        ${ toPathModifyFromFocus('obj, 'path, produceDelta = false) }
-
       inline def deltaModify[A](inline path: S => A): PathModify[S, A] =
-        ${ toPathModifyFromFocus('obj, 'path, produceDelta = true) }
+        ${ toPathModifyFromFocus('obj, 'path) }
 
-      /** Create an object allowing modifying the given (deeply nested) fields accessible in a `case class` hierarchy via
-        * `paths` on the given `obj`.
-        *
-        * All modifications are side-effect free and create copies of the original objects.
-        *
-        * You can use `.each` to traverse options, lists, etc.
-        */
-      inline def modifyAll[A](inline path: S => A, inline paths: (S => A)*): PathModify[S, A] = ${
-        modifyAllImpl('obj, 'path, 'paths, produceDelta = false)
-      }
-
+      /** Like [[deltaModify]], but for several paths at once. */
       inline def deltaModifyAll[A](inline path: S => A, inline paths: (S => A)*): PathModify[S, A] = ${
-        modifyAllImpl('obj, 'path, 'paths, produceDelta = true)
+        modifyAllImpl('obj, 'path, 'paths)
       }
 
   case class PathModify[S, A](obj: S, f: (A => A) => S) {
@@ -44,59 +33,57 @@ object deltalens {
     /** Transform the value of the field(s) using the given function.
       *
       * @return
-      *   A copy of the root object with the (deeply nested) field(s) modified.
+      *   A delta containing the (deeply nested) field(s) modified.
       */
     def using(mod: A => A): S = f.apply(mod)
 
     /** An alias for [[using]]. Explicit calls to [[using]] are preferred over this alias, but quicklens provides this
-      * option because code auto-formatters (like scalafmt) will generally not keep [[modify]]/[[using]] pairs on the
+      * option because code auto-formatters (like scalafmt) will generally not keep [[deltaModify]]/[[using]] pairs on the
       * same line, leading to code like
       * {{{
       * x
-      *   .modify(_.foo)
+      *   .deltaModify(_.foo)
       *   .using(newFoo :: _)
-      *   .modify(_.bar)
+      *   .deltaModify(_.bar)
       *   .using(_ + newBar)
       * }}}
       * When using [[apply]], scalafmt will allow
       * {{{
       * x
-      *   .modify(_.foo)(newFoo :: _)
-      *   .modify(_.bar)(_ + newBar)
+      *   .deltaModify(_.foo)(newFoo :: _)
+      *   .deltaModify(_.bar)(_ + newBar)
       * }}}
       */
     def apply(mod: A => A): S = using(mod)
 
-    /** Transform the value of the field(s) using the given function, if the condition is true. Otherwise, returns the
-      * original object unchanged.
+    /** Transform the value of the field(s) using the given function, if the condition is true.
       *
       * @return
-      *   A copy of the root object with the (deeply nested) field(s) modified, if `condition` is true.
+      *   A delta containing the modified field(s) if `condition` is true, otherwise the empty delta (bottom).
       */
-    def usingIf(condition: Boolean)(mod: A => A): S = if condition then using(mod) else obj
+    def usingIf(condition: Boolean)(mod: A => A)(using Bottom[S]): S = if condition then using(mod) else Bottom.empty
 
     /** Set the value of the field(s) to a new value.
       *
       * @return
-      *   A copy of the root object with the (deeply nested) field(s) set to the new value.
+      *   A delta containing the (deeply nested) field(s) set to the new value.
       */
     def setTo(v: A): S = f.apply(Function.const(v))
 
-    /** Set the value of the field(s) to a new value, if it is defined. Otherwise, returns the original object
-      * unchanged.
+    /** Set the value of the field(s) to a new value, if it is defined.
       *
       * @return
-      *   A copy of the root object with the (deeply nested) field(s) set to the new value, if it is defined.
+      *   A delta containing the field(s) set to the new value if it is defined, otherwise the empty delta (bottom).
       */
-    def setToIfDefined(v: Option[A]): S = v.fold(obj)(setTo)
+    def setToIfDefined(v: Option[A])(using Bottom[S]): S = v.fold(Bottom.empty)(setTo)
 
-    /** Set the value of the field(s) to a new value, if the condition is true. Otherwise, returns the original object
-      * unchanged.
+    /** Set the value of the field(s) to a new value, if the condition is true.
       *
       * @return
-      *   A copy of the root object with the (deeply nested) field(s) set to the new value, if `condition` is true.
+      *   A delta containing the field(s) set to the new value if `condition` is true, otherwise the empty delta
+      *   (bottom).
       */
-    def setToIf(condition: Boolean)(v: A): S = if condition then setTo(v) else obj
+    def setToIf(condition: Boolean)(v: A)(using Bottom[S]): S = if condition then setTo(v) else Bottom.empty
   }
 
   def modifyLens[T]: LensHelper[T]         = LensHelper[T]()
@@ -104,25 +91,16 @@ object deltalens {
 
   case class LensHelper[T] private[deltalens] () {
 
-    /** Create a (non-delta) lens, returning the full modified object (all fields preserved). */
-    inline def apply[U](inline path: T => U): PathLazyModify[T, U] =
-      ${ modifyLensApplyImpl('path, produceDelta = false) }
-
     /** Create a delta lens, where fields not on the path are replaced by `Bottom.empty`. */
-    inline def delta[U](inline path: T => U): PathLazyModify[T, U] =
-      ${ modifyLensApplyImpl('path, produceDelta = true) }
+    inline def apply[U](inline path: T => U): PathLazyModify[T, U] =
+      ${ modifyLensApplyImpl('path) }
   }
 
   case class MultiLensHelper[T] private[deltalens] () {
 
-    /** Create a (non-delta) multi lens, returning the full modified object. */
-    inline def apply[U](inline path1: T => U, inline paths: (T => U)*): PathLazyModify[T, U] = ${
-      modifyAllLensApplyImpl('path1, 'paths, produceDelta = false)
-    }
-
     /** Create a delta multi lens, where fields not on any path are replaced by `Bottom.empty`. */
-    inline def delta[U](inline path1: T => U, inline paths: (T => U)*): PathLazyModify[T, U] = ${
-      modifyAllLensApplyImpl('path1, 'paths, produceDelta = true)
+    inline def apply[U](inline path1: T => U, inline paths: (T => U)*): PathLazyModify[T, U] = ${
+      modifyAllLensApplyImpl('path1, 'paths)
     }
   }
 
@@ -132,21 +110,21 @@ object deltalens {
     def using(mod: U => U): T => T = obj => doModify(obj, mod)
 
     /** see [[PathModify.usingIf]] */
-    def usingIf(condition: Boolean)(mod: U => U): T => T =
+    def usingIf(condition: Boolean)(mod: U => U)(using Bottom[T]): T => T =
       obj =>
         if condition then doModify(obj, mod)
-        else obj
+        else Bottom.empty
 
     /** see [[PathModify.setTo]] */
     def setTo(v: U): T => T = obj => doModify(obj, _ => v)
 
     /** see [[PathModify.setToIfDefined]] */
-    def setToIfDefined(v: Option[U]): T => T = v.fold((obj: T) => obj)(setTo)
+    def setToIfDefined(v: Option[U])(using Bottom[T]): T => T = v.fold((_: T) => Bottom.empty)(setTo)
 
     /** see [[PathModify.setToIf]] */
-    def setToIf(condition: Boolean)(v: => U): T => T =
+    def setToIf(condition: Boolean)(v: => U)(using Bottom[T]): T => T =
       if condition then setTo(v)
-      else obj => obj
+      else _ => Bottom.empty
 
     def andThenModify[V](f2: PathLazyModify[U, V]): PathLazyModify[T, V] =
       PathLazyModify[T, V]((t, vv) => self.doModify(t, u => f2.doModify(u, vv)))
@@ -298,5 +276,5 @@ object deltalens {
       def andThenModify[V](f2: U => PathModify[U, V]): T => PathModify[T, V] = (t: T) =>
         PathModify[T, V](t, vv => f1(t).f(u => f2(u).f(vv)))
 
-  private def canOnlyBeUsedInsideModify(method: String) = s"$method can only be used as a path component inside modify"
+  private def canOnlyBeUsedInsideModify(method: String) = s"$method can only be used as a path component inside deltaModify"
 }

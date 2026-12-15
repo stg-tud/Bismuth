@@ -1,14 +1,18 @@
 package test.rdts.deltalens.quicklens.scala3
 
+import test.rdts.deltalens.quicklens.given
+import rdts.base.Bottom
 import rdts.syntax.deltalens.*
 
 object ExtensionCopyTest {
-  case class V(x: Double, y: Double, z: Double)
+  case class V(x: Double, y: Double, z: Double) derives Bottom
 
   opaque type Vec = V
 
   object Vec {
     def apply(x: Double, y: Double): Vec = V(x, y, 0)
+
+    given Bottom[Vec] = Bottom.provide(V(0, 0, 0))
 
     extension (v: Vec) {
       def x: Double                                   = v.x
@@ -35,7 +39,7 @@ class ExtensionCopyTest extends munit.FunSuite {
       def copy(x: Double = v.xMember, y: Double = v.yMember): VecSimple = new VecSimple(x, y)
     }
     val a = VecSimple(1, 2)
-    val b = a.modify(_.xMember).using(_ + 10)
+    val b = a.deltaModify(_.xMember).using(_ + 10)
     b.xMember shouldEqual 11
      */
   }
@@ -53,13 +57,15 @@ class ExtensionCopyTest extends munit.FunSuite {
       }
     }
 
+    given Bottom[VecCompanion] = Bottom.provide(VecCompanion(0, 0))
+
     val a = VecCompanion(1, 2)
-    val b = a.modify(_.x).using(_ + 10)
+    val b = a.deltaModify(_.x).using(_ + 10)
     assert(b.x == 11.0)
   }
 
   test("modify a class with extension methods in companion") {
-    case class V(xm: Double, ym: Double)
+    case class V(xm: Double, ym: Double) derives Bottom
 
     class VecClass(val v: V)
 
@@ -73,8 +79,10 @@ class ExtensionCopyTest extends munit.FunSuite {
       }
     }
 
+    given Bottom[VecClass] = Bottom.provide(VecClass(0, 0))
+
     val a = VecClass(1, 2)
-    val b = a.modify(_.x).using(_ + 10)
+    val b = a.deltaModify(_.x).using(_ + 10)
     assert(b.x == 11.0)
   }
 
@@ -82,7 +90,7 @@ class ExtensionCopyTest extends munit.FunSuite {
     import ExtensionCopyTest.*
 
     val a = Vec(1, 2)
-    val b = a.modify(_.x).using(_ + 10)
+    val b = a.deltaModify(_.x).using(_ + 10)
     assert(b.x == 11.0)
   }
 }
