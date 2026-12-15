@@ -41,18 +41,12 @@ object QuicklensMacros {
   private def lensImpl[T: Type, U: Type](paths: Seq[Expr[T => U]])(using quotes: Quotes): Expr[PathLazyModify[T, U]] = {
     import quotes.reflect.*
     val hoist = BottomHoist(Symbol.spliceOwner)
-    val tpe   = MethodType(List("t", "mod"))(_ => List(TypeRepr.of[T], TypeRepr.of[U => U]), _ => TypeRepr.of[T])
-    val fun   = Lambda(
-      Symbol.spliceOwner,
-      tpe,
-      {
-        case (meth, List(t: Term, mod: Term)) =>
-          val f = modifyImpl(t.asExprOf[T], paths, Some(hoist))
-          '{ $f(${ mod.asExprOf[U => U] }) }.asTerm.changeOwner(meth)
-        case _ => report.errorAndAbort("unexpected lambda parameters")
-      }
-    )
-    val lens = '{ PathLazyModify[T, U](${ fun.asExprOf[(T, U => U) => T] }) }.asTerm
+    // curried: `using(mod)` returns the inner function directly
+    val lens = '{
+      PathLazyModify[T, U]((mod: U => U) =>
+        (t: T) => ${ Expr.betaReduce('{ ${ modifyImpl('t, paths, Some(hoist)) }(mod) }) }
+      )
+    }.asTerm
     Block(hoist.vals.toList.asInstanceOf[List[Statement]], lens).asExprOf[PathLazyModify[T, U]]
   }
 

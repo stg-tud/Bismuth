@@ -104,19 +104,21 @@ object deltalens {
     }
   }
 
-  case class PathLazyModify[T, U](doModify: (T, U => U) => T) { self =>
+  /** `doModify` is curried, so that [[using]] returns the generated function itself, without another closure around
+    * it (fewer calls to inline for the JIT).
+    */
+  case class PathLazyModify[T, U](doModify: (U => U) => T => T) { self =>
 
     /** see [[PathModify.using]] */
-    def using(mod: U => U): T => T = obj => doModify(obj, mod)
+    def using(mod: U => U): T => T = doModify(mod)
 
     /** see [[PathModify.usingIf]] */
     def usingIf(condition: Boolean)(mod: U => U)(using Bottom[T]): T => T =
-      obj =>
-        if condition then doModify(obj, mod)
-        else Bottom.empty
+      if condition then doModify(mod)
+      else _ => Bottom.empty
 
     /** see [[PathModify.setTo]] */
-    def setTo(v: U): T => T = obj => doModify(obj, _ => v)
+    def setTo(v: U): T => T = doModify(_ => v)
 
     /** see [[PathModify.setToIfDefined]] */
     def setToIfDefined(v: Option[U])(using Bottom[T]): T => T = v.fold((_: T) => Bottom.empty)(setTo)
@@ -127,7 +129,7 @@ object deltalens {
       else _ => Bottom.empty
 
     def andThenModify[V](f2: PathLazyModify[U, V]): PathLazyModify[T, V] =
-      PathLazyModify[T, V]((t, vv) => self.doModify(t, u => f2.doModify(u, vv)))
+      PathLazyModify[T, V](vv => self.doModify(f2.doModify(vv)))
   }
 
   /** Traversal of all elements (`each`) or the elements matching a condition (`eachWhere`).
