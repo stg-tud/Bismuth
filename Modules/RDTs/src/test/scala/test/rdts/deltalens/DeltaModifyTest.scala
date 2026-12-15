@@ -333,4 +333,61 @@ class DeltaModifyTest extends munit.FunSuite {
 
     assertEquals(res, Person("ALICE", 42, Address("MAIN ST", 42)))
   }
+
+  // ── nested bottoms are taken from the parent's bottom ──────────────────────────
+
+  // A parent bottom whose nested field differs from `Bottom[Address].empty`,
+  // making it observable which of the two the delta is built from.
+  case class Customer(name: String, address: Address)
+  given Bottom[Customer] = Bottom.provide(Customer("PARENT", Address("PARENT ST", 7)))
+
+  test("nested fields not on the path come from the parent's bottom, not from their own Bottom") {
+    val delta = Customer("Carol", Address("Elm St", 500)).deltaModify(_.address.zip).using(_ + 1)
+
+    assertEquals(delta, Customer("PARENT", Address("PARENT ST", 501)))
+  }
+
+  test("deltaModifyAll with a shared prefix uses the parent's bottom for the shared nested level") {
+    case class Contact(address: Address, phone: Address)
+    given Bottom[Contact] = Bottom.provide(Contact(Address("A", 1), Address("P", 2)))
+    val contact           = Contact(Address("Elm St", 500), Address("Oak St", 600))
+
+    val delta = contact.deltaModifyAll(_.address.zip, _.phone.zip).using(_ + 1)
+
+    assertEquals(delta, Contact(Address("A", 501), Address("P", 601)))
+  }
+
+  sealed trait Shape { def label: String }
+  case class Circle(label: String, radius: Int) extends Shape derives Bottom
+  case class Square(label: String, side: Int)   extends Shape derives Bottom
+  case class Holder(name: String, shape: Shape)
+  // the parent bottom contains a Circle, which cannot serve as the bottom of a Square
+  given Bottom[Holder] = Bottom.provide(Holder("PARENT", Circle("PARENT", 99)))
+
+  test("below a sealed trait the bottom of the concrete subtype is summoned") {
+    val delta = Holder("h", Square("sq", 3)).deltaModify(_.shape.label).using(_.toUpperCase)
+
+    assertEquals(delta, Holder("PARENT", Square("SQ", 42)))
+  }
+
+  case class Club(name: String, members: List[Person])
+  given Bottom[Club] = Bottom.provide(Club("PARENT", List(Person("PARENT", 7, Address("PARENT ST", 7)))))
+
+  test("below each the element's own bottom is summoned, not the parent's collection contents") {
+    val delta = Club("c", List(alice)).deltaModify(_.members.each.address.zip).using(_ + 1)
+
+    assertEquals(delta, Club("PARENT", List(Person("BOTTOM", 42, Address("BOTTOM", 12346)))))
+  }
+
+  case class Box[A](label: String, content: A, extra: A) derives Bottom
+  case class Crate[A](id: Int, box: Box[A]) derives Bottom
+
+  test("deep path through generic case classes builds the delta from a single root bottom") {
+    val crate = Crate(1, Box("lbl", alice, bob))
+
+    val delta = crate.deltaModify(_.box.content.address.zip).using(_ + 1)
+
+    val bottomPerson = Person("BOTTOM", 42, Address("BOTTOM", 42))
+    assertEquals(delta, Crate(42, Box("BOTTOM", Person("BOTTOM", 42, Address("BOTTOM", 12346)), bottomPerson)))
+  }
 }

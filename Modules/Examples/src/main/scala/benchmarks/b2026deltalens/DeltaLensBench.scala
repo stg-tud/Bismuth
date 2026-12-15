@@ -7,8 +7,8 @@ import rdts.syntax.deltalens.*
 
 import java.util.concurrent.TimeUnit
 
-/** Compares `modify` against `deltaModify` on a wide and deep case class structure, where every product along the
-  * path has to produce its `Bottom.empty` for the untouched siblings.
+/** Compares `modify` against `deltaModify` on a wide and deep case class structure, where the untouched siblings
+  * along the path are filled from the root's `Bottom.empty`.
   *
   * Two variants of the same shape exist:
   *  - `Mono*`: monomorphic classes, `derives Bottom` yields a cached `given` whose `empty` is a `val`.
@@ -137,7 +137,7 @@ class DeltaLensBench {
   @Benchmark def polyShallowModify(): PolyBook[String] = poly.modify(_.contributors).using(_.add("x"))
   @Benchmark def polyShallowDelta(): PolyBook[String]  = poly.deltaModify(_.contributors).using(_.add("x"))
 
-  // --- deep path (four product levels, each needing a bottom) ---
+  // --- deep path (four product levels, bottoms of nested levels are taken from the root's bottom) ---
 
   @Benchmark def monoDeepModify(): MonoBook =
     mono.modify(_.second.body.meta.views).using(_.inc())
