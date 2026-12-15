@@ -4,25 +4,16 @@ import scala.collection.mutable
 import scala.deriving.Mirror
 import scala.quoted.*
 
-/** Compile time derivation of [[Bottom]] for case classes, singletons (case objects, enum cases), and sum types
-  * (sealed traits, enums: the bottom of the first case, `isEmpty` checks the ordinal).
-  *
-  * Works like jsoniter-scala: a single expansion handles the whole type tree. Every type that has a `Bottom`
-  * instance uses it (summoned once), every type without an instance is derived inline. For
-  * `case class C[A](x: X, y: Y[A])`, where `X` has an instance and `Y` does not, it expands to roughly
+/** Like jsoniter-scala, a single expansion covers the whole type tree: one empty value and `isEmpty` method per
+  * derivable type, shared by all fields of that type; other types use their instance, summoned once. Sums use their
+  * first case, recursive types need an instance. For `case class C(x: X, y: Y)` with an instance for `X` only:
   * ```scala
   * val b0 = summon[Bottom[X]]
-  * val e1: Y[A] = new Y(…)
-  * def ie1(v: Y[A]): Boolean = …
-  * val e2: C[A] = new C(b0.empty, e1)
-  * def ie2(v: C[A]): Boolean = b0.isEmpty(v.x) && ie1(v.y)
-  * new BottomMacro.DerivedBottom[C[A]](e2, v => ie2(v))
+  * val e1: Y = new Y(…)                                    // and ie1 for isEmpty
+  * val e2: C = new C(b0.empty, e1)
+  * def ie2(v: C): Boolean = b0.isEmpty(v.x) && ie1(v.y)
+  * new DerivedBottom[C](e2, ie2)
   * ```
-  * Each distinct type gets one value, shared by all fields of that type.
-  *
-  * Thus, only put `derives Bottom` on types whose bottom is used directly. A `derives Bottom` on a nested generic
-  * class is a `given def` that re-derives its whole bottom on every summon, also when used as a field.
-  * Recursive types need an explicit instance for the recursive occurrence.
   */
 object BottomMacro {
 

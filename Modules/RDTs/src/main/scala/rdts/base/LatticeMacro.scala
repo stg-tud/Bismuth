@@ -4,39 +4,23 @@ import scala.collection.mutable
 import scala.deriving.Mirror
 import scala.quoted.*
 
-/** Compile time derivation of [[Lattice]] for case classes, singletons (case objects, enum cases), and sum types
-  * (sealed traits, enums).
-  *
-  * Works like [[BottomMacro]] (and jsoniter-scala): a single expansion handles the whole type tree. Every type that
-  * has a `Lattice` instance uses it (summoned once), every type without an instance is derived inline as a pair of
-  * methods. For `case class C[A](x: X, y: Y[A])`, where `X` has an instance and `Y` does not, it expands to roughly
+/** Like jsoniter-scala, a single expansion covers the whole type tree: one method pair per derivable type, calling
+  * each other for nested (also recursive) types; other types use their instance, summoned once. Sums dispatch on the
+  * ordinal, the larger wins. For `case class C(x: X, y: Y)` with an instance for `X` only:
   * ```scala
   * val l0 = summon[Lattice[X]]
-  * def m1(l: Y[A], r: Y[A]): Y[A]    = new Y(…)
-  * def s1(l: Y[A], r: Y[A]): Boolean = …
-  * def m2(l: C[A], r: C[A]): C[A]    = new C(l0.merge(l.x, r.x), m1(l.y, r.y))
-  * def s2(l: C[A], r: C[A]): Boolean = l0.subsumption(l.x, r.x) && s1(l.y, r.y)
-  * new LatticeMacro.DerivedLattice[C[A]]("C", (l, r) => m2(l, r), (l, r) => s2(l, r))
+  * def m1(l: Y, r: Y): Y = new Y(…)                       // and s1 for subsumption
+  * def m2(l: C, r: C): C = new C(l0.merge(l.x, r.x), m1(l.y, r.y))
+  * new DerivedLattice[C]("C", m2, s2)
   * ```
-  *
-  *  - Products merge and compare field wise.
-  *  - Sums: values of the same case are merged by the lattice of that case, otherwise the value whose case has the
-  *    larger ordinal wins (`enum E { case A, B, C }` gives `A < B < C`).
-  *  - Singletons: all values are equal, merge returns the left value.
-  *
-  * Recursive types are supported: a recursive occurrence calls the method of the enclosing type, an instance that
-  * refers to the instance being defined (e.g., `Map[K, Self]` in `case class Self(…) derives Lattice`) is a lazy val.
-  *
-  * Only put `derives Lattice` on types whose lattice is used directly. A `derives Lattice` on a nested generic class
-  * is a `given def` that re-derives its whole lattice on every summon, also when used as a field.
   */
 object LatticeMacro {
 
   final class DerivedLattice[T](label: String, mergeFun: (T, T) => T, subsumptionFun: (T, T) => Boolean)
       extends Lattice[T] {
-    override def merge(left: T, right: T): T                = mergeFun(left, right)
-    override def subsumption(left: T, right: T): Boolean    = subsumptionFun(left, right)
-    override def toString: String                           = s"DerivedLattice[$label]"
+    override def merge(left: T, right: T): T             = mergeFun(left, right)
+    override def subsumption(left: T, right: T): Boolean = subsumptionFun(left, right)
+    override def toString: String                        = s"DerivedLattice[$label]"
   }
 
   def derive[T: Type](using Quotes): Expr[Lattice[T]] = {
