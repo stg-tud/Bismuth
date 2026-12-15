@@ -132,22 +132,15 @@ class DeltaModifyTest extends munit.FunSuite {
   test("modify a value in a Map via at") {
     val delta = registry.deltaModify(_.people.at("key2").name).using(_.toUpperCase)
 
-    assertEquals(
-      delta,
-      Registry(
-        Map(
-          "key1" -> alice,
-          "key2" -> Person("BOB", 42, Address("BOTTOM", 42))
-        )
-      )
-    )
+    // only the navigated entry is part of the delta
+    assertEquals(delta, Registry(Map("key2" -> Person("BOB", 42, Address("BOTTOM", 42)))))
   }
 
-  test("index over a Map is a no-op on the map when the key is missing") {
+  test("index over a Map with a missing key produces an empty map") {
     val delta = registry.deltaModify(_.people.index("nope").name).using(_.toUpperCase)
 
-    // index only modifies when present, so the untouched map keeps its original contents
-    assertEquals(delta, Registry(Map("key1" -> alice, "key2" -> bob)))
+    // index only modifies when present, so nothing is part of the delta
+    assertEquals(delta, Registry(Map.empty))
   }
 
   test("modify a LastWriterWins payload, neighbouring fields become bottom") {
@@ -240,16 +233,10 @@ class DeltaModifyTest extends munit.FunSuite {
 
     // the navigated map value becomes a delta: its `title` keeps the modified payload but the
     // untouched `timestamp` inside the LWW becomes the CausalTime bottom, and `servings` is bottom.
-    // the un-navigated "side" entry keeps its original value, and `owner` is bottom.
+    // the un-navigated "side" entry is not part of the delta, and `owner` is bottom.
     assertEquals(
       res,
-      CookBook(
-        "BOTTOM",
-        Map(
-          "main" -> Recipe(LastWriterWins(CausalTime.empty, "BOLOGNESE"), 42),
-          "side" -> cookbook.recipes("side")
-        )
-      )
+      CookBook("BOTTOM", Map("main" -> Recipe(LastWriterWins(CausalTime.empty, "BOLOGNESE"), 42)))
     )
   }
 
@@ -389,6 +376,56 @@ class DeltaModifyTest extends munit.FunSuite {
     val delta = Club("c", List(alice)).deltaModify(_.members.each.address.zip).using(_ + 1)
 
     assertEquals(delta, Club("PARENT", List(Person("BOTTOM", 42, Address("BOTTOM", 12346)))))
+  }
+
+  case class Dept(head: String, staff: Map[String, Person])
+  case class Company(name: String, dept: Dept)
+  // the parent bottom contains a non-empty map, to observe that it is not used below the map step
+  given Bottom[Company] = Bottom.provide(Company("PARENT", Dept("PARENT HEAD", Map("ghost" -> missing))))
+  val company: Company  = Company("acme", Dept("boss", Map("a" -> alice, "b" -> bob)))
+
+  test("map at in the middle of a deep path: parent bottom above the map, element bottom below") {
+    val delta = company.deltaModify(_.dept.staff.at("a").address.zip).using(_ + 1)
+
+    assertEquals(
+      delta,
+      Company(
+        "PARENT",
+        // `head` comes from the parent's bottom; the map delta only contains the navigated entry,
+        // neither the untouched entry "b" nor the parent bottom's "ghost" entry appear
+        Dept("PARENT HEAD", Map("a" -> Person("BOTTOM", 42, Address("BOTTOM", 12346))))
+      )
+    )
+  }
+
+  test("map each in the middle of a deep path turns every entry into an element-bottom delta") {
+    val delta = company.deltaModify(_.dept.staff.each.address.zip).using(_ + 1)
+
+    assertEquals(
+      delta,
+      Company(
+        "PARENT",
+        Dept(
+          "PARENT HEAD",
+          Map(
+            "a" -> Person("BOTTOM", 42, Address("BOTTOM", 12346)),
+            "b" -> Person("BOTTOM", 42, Address("BOTTOM", 11112))
+          )
+        )
+      )
+    )
+  }
+
+  test("map index with a missing key in the middle of a deep path produces an empty map") {
+    val delta = company.deltaModify(_.dept.staff.index("nope").address.zip).using(_ + 1)
+
+    assertEquals(delta, Company("PARENT", Dept("PARENT HEAD", Map.empty)))
+  }
+
+  test("map eachWhere in the middle of a deep path only keeps the matching entries") {
+    val delta = company.deltaModify(_.dept.staff.eachWhere(_.age > 27).address.zip).using(_ + 1)
+
+    assertEquals(delta, Company("PARENT", Dept("PARENT HEAD", Map("a" -> Person("BOTTOM", 42, Address("BOTTOM", 12346))))))
   }
 
   case class Box[A](label: String, content: A, extra: A) derives Bottom

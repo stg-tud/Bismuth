@@ -35,6 +35,13 @@ class ModifyMapAtTest extends munit.FunSuite {
     assertEquals(deltaModify(m2)(_.m3.atOrElse("K4", A4(A5("d4"))).a5.name).using(duplicate), m2missingdup)
   }
 
+  test("eachWhere on a map only keeps the matching entries") {
+    assertEquals(
+      deltaModify(m1)(_.eachWhere(_.a5.name != "d2").a5.name).using(duplicate),
+      Map("K1" -> A4(A5("d1d1")), "K3" -> A4(A5("d3d3")))
+    )
+  }
+
   test("modify a non-nested map using each") {
     assertEquals(deltaModify(m1)(_.each.a5.name).using(duplicate), m1dupEach)
   }

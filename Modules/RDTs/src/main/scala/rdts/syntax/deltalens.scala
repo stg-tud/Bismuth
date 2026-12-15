@@ -159,6 +159,10 @@ object deltalens {
           case _                    => mapped.to(fa.mapFactory)
         }).asInstanceOf[M[A]]
       }
+
+      /** Only the matching entries are part of the delta. */
+      override def eachWhere[A](fa: M[A], f: A => A, cond: A => Boolean): M[A] =
+        map(fa.filter((_, v) => cond(v)).asInstanceOf[M[A]], f)
     }
   }
 
@@ -192,13 +196,17 @@ object deltalens {
           if fa.isDefinedAt(idx) then fa.updated(idx, f(fa(idx))) else fa
     }
 
+    /** Only the navigated entry is part of the delta, untouched entries are dropped. Starts from `fa.empty` to keep
+      * the kind of map (sorted, list, …).
+      */
     given [K, M <: ([V] =>> Map[K, V])]: QuicklensIndexedFunctor[M, K] with {
+      private def single[A](fa: M[A], idx: K, value: A): M[A] = fa.empty.updated(idx, value).asInstanceOf[M[A]]
       def at[A](fa: M[A], f: A => A, idx: K): M[A] =
-        fa.updated(idx, f(fa(idx))).asInstanceOf[M[A]]
+        single(fa, idx, f(fa(idx)))
       def atOrElse[A](fa: M[A], f: A => A, idx: K, default: => A): M[A] =
-        fa.updated(idx, f(fa.applyOrElse(idx, _ => default))).asInstanceOf[M[A]]
+        single(fa, idx, f(fa.applyOrElse(idx, _ => default)))
       def index[A](fa: M[A], f: A => A, idx: K): M[A] =
-        if fa.isDefinedAt(idx) then fa.updated(idx, f(fa(idx))).asInstanceOf[M[A]] else fa
+        if fa.isDefinedAt(idx) then single(fa, idx, f(fa(idx))) else fa.empty.asInstanceOf[M[A]]
     }
   }
 

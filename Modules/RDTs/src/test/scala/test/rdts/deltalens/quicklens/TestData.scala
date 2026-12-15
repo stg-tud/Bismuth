@@ -100,15 +100,13 @@ object TestData {
 
   val m1: Map[String, A4]    = Map("K1" -> A4(A5("d1")), "K2" -> A4(A5("d2")), "K3" -> A4(A5("d3")))
   val m2: M2                 = M2(Map("K1" -> A4(A5("d1")), "K2" -> A4(A5("d2")), "K3" -> A4(A5("d3"))))
-  val m1dup: Map[String, A4] =
-    Map("K1" -> A4(A5("d1d1")), "K2" -> A4(A5("d2")), "K3" -> A4(A5("d3")))
-  val m1missingdup: Map[String, A4] =
-    Map("K1" -> A4(A5("d1")), "K2" -> A4(A5("d2")), "K3" -> A4(A5("d3")), "K4" -> A4(A5("d4d4")))
-  val m2missingdup: M2 =
-    M2(Map("K1" -> A4(A5("d1")), "K2" -> A4(A5("d2")), "K3" -> A4(A5("d3")), "K4" -> A4(A5("d4d4"))))
+  // deltas for maps only contain the navigated entries
+  val m1dup: Map[String, A4]        = Map("K1" -> A4(A5("d1d1")))
+  val m1missingdup: Map[String, A4] = Map("K4" -> A4(A5("d4d4")))
+  val m2missingdup: M2              = M2(Map("K4" -> A4(A5("d4d4"))))
   val m1dupEach: Map[String, A4] =
     Map("K1" -> A4(A5("d1d1")), "K2" -> A4(A5("d2d2")), "K3" -> A4(A5("d3d3")))
-  val m2dup: M2                  = M2(Map("K1" -> A4(A5("d1d1")), "K2" -> A4(A5("d2")), "K3" -> A4(A5("d3"))))
+  val m2dup: M2                  = M2(Map("K1" -> A4(A5("d1d1"))))
   val ms1: SortedMap[String, A4] =
     collection.immutable.SortedMap("K1" -> A4(A5("d1")), "K2" -> A4(A5("d2")), "K3" -> A4(A5("d3")))
   val mh1: HashMap[String, A4] =
