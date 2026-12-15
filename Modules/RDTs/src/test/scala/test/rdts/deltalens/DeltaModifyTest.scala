@@ -302,6 +302,19 @@ class DeltaModifyTest extends munit.FunSuite {
     )
   }
 
+  case class Chain(value: Int, next: Option[Chain]) derives Bottom
+  val chain: Chain = Chain(1, Some(Chain(2, Some(Chain(3, None)))))
+
+  test("deltaModifyAll where one path modifies the whole value another path goes into, in either order") {
+    // the second element is modified as a whole, so it is completely part of the delta,
+    // and each path sees the result of the other one instead of a partially bottom value
+    val expected = Chain(42, Some(Chain(20, Some(Chain(30, None)))))
+    val times10  = (c: Chain) => c.copy(value = c.value * 10)
+
+    assertEquals(chain.deltaModifyAll(_.next.each, _.next.each.next.each).using(times10), expected)
+    assertEquals(chain.deltaModifyAll(_.next.each.next.each, _.next.each).using(times10), expected)
+  }
+
   // ── deltaModifyLens ─────────────────────────────────────────────────────────────
 
   test("deltaModifyLens produces a PathLazyModify with delta semantics") {

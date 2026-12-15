@@ -333,7 +333,9 @@ object QuicklensMacros {
         obj: Term,
         fields: Seq[(PathSymbol.Field | PathSymbol.Extension, Seq[PathTree])],
         /** In delta mode: the corresponding field of the parent's bottom, used instead of summoning a new bottom. */
-        bottomHint: Option[Term]
+        bottomHint: Option[Term],
+        /** If false, produce a plain copy of `obj` instead of copying into a bottom. */
+        delta: Boolean
     ): Term = {
       val objTpe    = obj.tpe.widenAll
       val objSymbol = objTpe.matchingTypeSymbol
@@ -356,7 +358,7 @@ object QuicklensMacros {
 
           val ifThen = ValDef.let(owner, TypeApply(Select.unique(obj, "asInstanceOf"), List(TypeIdent(child)))) {
             castToChildVal =>
-              caseClassCopy(owner, mod, castToChildVal, fields, None)
+              caseClassCopy(owner, mod, castToChildVal, fields, None, delta)
           }
 
           ifCond -> ifThen
@@ -369,7 +371,7 @@ object QuicklensMacros {
         }
       } else if isProduct(objSymbol) || isProductLike(objSymbol) then {
         val bottomTerm =
-          if !produceDelta
+          if !delta
           then obj
           else bottomHint.getOrElse:
               obj.tpe.widen.asType match
@@ -391,11 +393,14 @@ object QuicklensMacros {
               val extensionMethod = symbolAccessorByNameOrError(term, name)
               Apply(extensionMethod, List(obj))
           }
+          // Several trees only occur if one of the paths modifies the whole field value. Then the whole value is part
+          // of the delta, and all trees are applied as plain copies, so later trees see the result of earlier ones.
+          val fieldDelta    = delta && trees.sizeIs == 1
           val resTerm: Term = trees.foldLeft[Term](fieldMethod) { (term, tree) =>
             val hint = field match
-                case PathSymbol.Field(name) if produceDelta => Some(symbolAccessorByNameOrError(bottom, name))
-                case _                                      => None
-            mapToCopy(owner, mod, term, tree, hint)
+                case PathSymbol.Field(name) if fieldDelta => Some(symbolAccessorByNameOrError(bottom, name))
+                case _                                    => None
+            mapToCopy(owner, mod, term, tree, fieldDelta, hint)
           }
           val namedArg = NamedArg(field.name, resTerm)
           field.name -> namedArg
@@ -424,7 +429,8 @@ object QuicklensMacros {
         mod: Expr[A => A],
         objTerm: Term,
         f: PathSymbol.FunctionDelegate,
-        tree: PathTree
+        tree: PathTree,
+        delta: Boolean
     ): Term =
         val defdefSymbol = Symbol.newMethod(
           owner,
@@ -439,7 +445,7 @@ object QuicklensMacros {
         val defdefStatements = DefDef(
           defdefSymbol,
           (_: @unchecked) match
-              case List(List(x)) => Some(mapToCopy(defdefSymbol, mod, x.asExpr.asTerm, tree))
+              case List(List(x)) => Some(mapToCopy(defdefSymbol, mod, x.asExpr.asTerm, tree, delta))
         )
         val closure = Closure(Ref(defdefSymbol), None)
         val block   = Block(List(defdefStatements), closure)
@@ -450,7 +456,8 @@ object QuicklensMacros {
         mod: Expr[A => A],
         objTerm: Term,
         pathSymbols: Seq[(PathSymbol, Seq[PathTree])],
-        bottomHint: Option[Term]
+        bottomHint: Option[Term],
+        delta: Boolean
     ): Term = pathSymbols match {
 
       case Nil =>
@@ -460,18 +467,20 @@ object QuicklensMacros {
         val (fs, funs) =
           pathSymbols.span((ps, _) => ps.isInstanceOf[PathSymbol.Field] || ps.isInstanceOf[PathSymbol.Extension])
         val fields = fs.collect { case (p: (PathSymbol.Field | PathSymbol.Extension), trees) => p -> trees }
-        val withCopiedFields: Term = caseClassCopy(owner, mod, objTerm, fields, bottomHint)
-        accumulateToCopy(owner, mod, withCopiedFields, funs, None)
+        val withCopiedFields: Term = caseClassCopy(owner, mod, objTerm, fields, bottomHint, delta)
+        accumulateToCopy(owner, mod, withCopiedFields, funs, None, delta)
 
       /** For FunctionDelegate(method, givn, T, args)
         *
         * Generates: `givn.method[T](obj, x => mapToCopy(...), ...args)`
         */
       case (f: PathSymbol.FunctionDelegate, actions: Seq[PathTree]) :: tail =>
-        val term = actions.foldLeft(objTerm) { (term, tree) =>
-          applyFunctionDelegate(owner, mod, term, f, tree)
+        // as for fields: several trees mean the whole value is modified, so no bottoms inside
+        val actionDelta = delta && actions.sizeIs == 1
+        val term        = actions.foldLeft(objTerm) { (term, tree) =>
+          applyFunctionDelegate(owner, mod, term, f, tree, actionDelta)
         }
-        accumulateToCopy(owner, mod, term, tail, None)
+        accumulateToCopy(owner, mod, term, tail, None, delta)
     }
 
     def mapToCopy(
@@ -479,13 +488,14 @@ object QuicklensMacros {
         mod: Expr[A => A],
         objTerm: Term,
         pathTree: PathTree,
+        delta: Boolean,
         bottomHint: Option[Term] = None
     ): Term = pathTree match {
       case PathTree.Empty =>
         val apply = termMethodByNameUnsafe(mod.asTerm, "apply")
         Apply(Select(mod.asTerm, apply), List(objTerm))
       case PathTree.Node(children) =>
-        accumulateToCopy(owner, mod, objTerm, children, bottomHint)
+        accumulateToCopy(owner, mod, objTerm, children, bottomHint, delta)
     }
 
     def extractFocus(tree: Tree): Tree = tree match {
@@ -511,7 +521,7 @@ object QuicklensMacros {
       paths.foldLeft(PathTree.empty) { (tree, path) => tree.add(path) }
 
     val res: (Expr[A => A] => Expr[S]) = (mod: Expr[A => A]) =>
-      Typed(mapToCopy(Symbol.spliceOwner, mod, obj.asTerm, pathTree), TypeTree.of[S]).asExpr.asInstanceOf[Expr[S]]
+      Typed(mapToCopy(Symbol.spliceOwner, mod, obj.asTerm, pathTree, produceDelta), TypeTree.of[S]).asExpr.asInstanceOf[Expr[S]]
 
     to(res)
   }
