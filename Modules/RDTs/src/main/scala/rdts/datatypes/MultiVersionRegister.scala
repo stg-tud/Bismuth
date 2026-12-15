@@ -20,7 +20,7 @@ case class MultiVersionRegister[A](repr: Map[Dot, A], removed: Dots) {
     val nextDot       = removed.union(containedDots).nextDot(replicaId.uid)
 
     MultiVersionRegister(
-      Map(nextDot -> v),
+      Map.empty.updated(nextDot, v),
       containedDots
     )
   }
@@ -30,7 +30,7 @@ case class MultiVersionRegister[A](repr: Map[Dot, A], removed: Dots) {
     val nextDot = removed.union(Dots.from(repr.keys)).nextDot(replicaId.uid)
 
     MultiVersionRegister(
-      Map(nextDot -> v),
+      Map.empty.updated(nextDot, v),
       removed
     )
   }

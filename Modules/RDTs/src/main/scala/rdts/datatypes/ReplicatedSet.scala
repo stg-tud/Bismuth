@@ -21,7 +21,7 @@ case class ReplicatedSet[E](inner: Map[E, Dots], deleted: Dots) {
     val nextDot = observed.nextDot(replicaId.uid)
     val v: Dots = inner.getOrElse(e, Dots.empty)
 
-    ReplicatedSet(Map(e -> Dots.single(nextDot)), v)
+    ReplicatedSet(Map.empty.updated(e, Dots.single(nextDot)), v)
   }
 
   def addAll(elems: Iterable[E])(using replicaId: ReplicaId): Delta = {

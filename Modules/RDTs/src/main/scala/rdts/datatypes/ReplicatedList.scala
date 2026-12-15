@@ -24,7 +24,7 @@ case class ReplicatedList[E](
     val nextTimes = Iterable.iterate(nextTime, values.size)(_.advance)
 
     ReplicatedList(
-      causalOrder = Map(predecessor -> Dots.from(nextDots)),
+      causalOrder = Map.empty.updated(predecessor, Dots.from(nextDots)),
       elements = Map.from(nextDots `zip` values),
       times = Map.from(nextDots `zip` nextTimes),
       removed = Dots.empty

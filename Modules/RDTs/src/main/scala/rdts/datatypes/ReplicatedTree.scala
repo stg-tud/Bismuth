@@ -51,7 +51,7 @@ case class ReplicatedTree[A](
         Map(dot -> ReplicatedTree.Node(
           dot,
           parent,
-          Map(parent -> 0),
+          Map.empty.updated(parent, 0),
           value(dot)
         )),
     )

@@ -61,7 +61,7 @@ case class RemoveWinsArray[E](
     entries.lift(index) match {
       case Some((dot, oldEntry)) =>
         val entry = RemoveWinsArray.Entry(LWW.now(oldEntry.index.value), f(oldEntry.value))
-        RemoveWinsArray(elements = Map(dot -> entry), removed = Dots.empty)
+        RemoveWinsArray(elements = Map.empty.updated(dot, entry), removed = Dots.empty)
       case None => RemoveWinsArray.empty
     }
 

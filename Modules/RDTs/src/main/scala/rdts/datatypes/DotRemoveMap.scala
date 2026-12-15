@@ -27,14 +27,14 @@ case class DotRemoveMap[V](elements: Map[Dot, V], removed: Dots) {
   def size: Int = elements.size
 
   /** Inserts `value` under a fresh id. Use [[nextId]] to know the id in advance. */
-  def insert(value: V)(using ReplicaId): Delta = DotRemoveMap(Map(nextId -> value), Dots.empty)
+  def insert(value: V)(using ReplicaId): Delta = DotRemoveMap(Map.empty.updated(nextId, value), Dots.empty)
 
   /** Returns the id the next [[insert]] by the local replica will use. */
   def nextId(using replicaId: ReplicaId): Dot = observed.nextDot(replicaId.uid)
 
   /** merges `value` into the value stored under `id`, does nothing if `id` is not present */
   def update(id: Dot, value: V): Delta =
-    if contains(id) then DotRemoveMap(Map(id -> value), Dots.empty)
+    if contains(id) then DotRemoveMap(Map.empty.updated(id, value), Dots.empty)
     else DotRemoveMap.empty
 
   /** applies `f` to the value stored under `id` and stores the result as a delta, does nothing if `id` is not present */

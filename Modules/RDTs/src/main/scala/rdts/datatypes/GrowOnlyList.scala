@@ -11,7 +11,7 @@ case class GrowOnlyList[E](order: Map[CausalTime, Set[CausalTime]], elements: Ma
 
   def insertAfter(predecessor: CausalTime, value: E): GrowOnlyList[E] = {
     val next = nextTime
-    GrowOnlyList(order = Map(predecessor -> Set(next)), elements = Map(next -> value))
+    GrowOnlyList(order = Map.empty.updated(predecessor, Set(next)), elements = Map.empty.updated(next, value))
   }
 
   lazy val toposort: Seq[CausalTime] = {
