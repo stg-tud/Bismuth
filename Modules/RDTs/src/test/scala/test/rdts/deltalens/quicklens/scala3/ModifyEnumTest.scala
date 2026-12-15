@@ -1,7 +1,6 @@
 package test.rdts.deltalens.quicklens.scala3
 
 import test.rdts.deltalens.quicklens.TestData.duplicate
-import test.rdts.deltalens.quicklens.given
 import rdts.base.Bottom
 import rdts.syntax.deltalens.*
 

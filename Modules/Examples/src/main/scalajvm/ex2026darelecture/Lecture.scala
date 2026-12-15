@@ -14,13 +14,7 @@ object Lecture {
   given [A: Lattice, B: Lattice, C: Lattice] => Lattice[Product[A, B, C]] = Lattice.derived
 
   given Lattice[Sum] =
-      given Lattice[Sum.D.type] = Lattice.derived
-
-      given Lattice[Sum.E] = Lattice.derived
-      given Lattice[Int]   = Lattice.fromOrdering
-
-      given Lattice[Sum.F.type] = Lattice.derived
-
-      Lattice.sumLattice
+      given Lattice[Int] = Lattice.fromOrdering
+      Lattice.derived
 
 }

@@ -1,7 +1,5 @@
 package test.rdts.deltalens.quicklens.scala3
 
-import rdts.base.Bottom
-
 class CompileTimeTest extends munit.FunSuite {
   // #114
   test("not compile for too long in case of chained modify invocations") {

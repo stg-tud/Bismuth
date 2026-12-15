@@ -7,7 +7,7 @@ import channels.routing.Routing.{Effect, Step, Timer}
 import channels.authz.AuthzEvent.Payload.{Capability, DeltaCommitment, Revocation}
 import channels.connection.Peer
 import channels.crypto.Commitment.RevealedValue
-import channels.crypto.{Commitment, Hash, PrivateIdentity, PublicIdentity, Signature}
+import channels.crypto.{Commitment, Hash, PrivateIdentity, PublicIdentity}
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonValueCodec, readFromArray, writeToArray}
 import rdts.base.{Bottom, Lattice, Uid}
 import rdts.filters.PermissionTree

@@ -1,14 +1,12 @@
 package ex2027policies.scoped
 
 import channels.authz.{AuthzEvent, AuthzEventGraph}
-import channels.crypto.Ed25519.given
 
 import channels.authz.AuthzEvent.Payload.{Capability, DeltaCommitment}
 import channels.crypto.Commitment.RevealedValue
-import channels.crypto.{Hash, PrivateIdentity, PublicIdentity, Signature}
-import com.github.plokhotnyuk.jsoniter_scala.core.{JsonValueCodec, readFromArray, writeToArray}
+import channels.crypto.{Hash, PrivateIdentity, PublicIdentity}
+import com.github.plokhotnyuk.jsoniter_scala.core.{JsonValueCodec, readFromArray}
 import rdts.base.{Bottom, Lattice}
-import rdts.filters.PermissionTree
 
 object ScopedAuthorization {
 

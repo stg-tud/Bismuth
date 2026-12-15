@@ -187,13 +187,9 @@ Consider the following example, where we have a Workflow that first prepares som
       case Complete()
 
   given Lattice[Workflow] = {
-    // each case of the sum is a Product type, so we need to derive lattices for each
-    given Lattice[Boolean]            = Lattice.fromOrdering
-    given Lattice[Workflow.Init]      = Lattice.derived
-    given Lattice[Workflow.Documents] = Lattice.derived
-    given Lattice[Workflow.Contract]  = Lattice.derived
-    given Lattice[Workflow.Complete]  = Lattice.derived
-    Lattice.sumLattice
+    // the cases are derived together with the sum, only the fields need lattices
+    given Lattice[Boolean] = Lattice.fromOrdering
+    Lattice.derived
   }
 
   test("sum lattice for state machine"):

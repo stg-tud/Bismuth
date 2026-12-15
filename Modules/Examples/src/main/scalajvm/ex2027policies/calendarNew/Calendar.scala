@@ -1,19 +1,17 @@
 package ex2027policies.calendarNew
 
-import rdts.base.{Bottom, Decompose, Lattice, ReplicaId}
+import rdts.base.{Bottom, Lattice, ReplicaId}
 import rdts.datatypes.LastWriterWins
 import ex2021encfxtodo.crdt.ObserveRemoveMap
-import ex2026filtering.Filter
 import rdts.filters.Permission
 import rdts.syntax.deltalens.*
 import ex2027policies.calendarNew.Calendar.{*, given}
-import ex2027policies.calendarNew.Appointment.{*, given}
+import ex2027policies.calendarNew.Appointment.{given}
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonReader, JsonValueCodec, JsonWriter}
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
 
 import java.util.Base64
 import scala.util.Random
-import java.time.LocalDateTime
 
 /** Calendar */
 case class Calendar(

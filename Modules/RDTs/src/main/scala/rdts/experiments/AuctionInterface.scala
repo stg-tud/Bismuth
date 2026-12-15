@@ -8,7 +8,7 @@ object AuctionInterface {
   case object Closed extends Status
 
   object Status {
-    given lattice: Lattice[Status] = Lattice.sumLattice
+    given lattice: Lattice[Status] = Lattice.derived
   }
 
   case class Bid(userId: User, bid: Int)

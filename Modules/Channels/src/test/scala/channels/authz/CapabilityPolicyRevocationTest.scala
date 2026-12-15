@@ -2,7 +2,6 @@ package channels.authz
 
 import channels.authz.AuthzEvent.Payload.{Capability, DeltaCommitment, Revocation}
 import channels.authz.AuthzTestSupport.*
-import channels.crypto.Ed25519.given
 import channels.crypto.{Hash, PrivateIdentity, PublicIdentity}
 import munit.ScalaCheckSuite
 import org.scalacheck.Prop.forAll

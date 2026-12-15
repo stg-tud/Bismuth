@@ -15,17 +15,21 @@ object BottomDerivationTest {
   case class Circle(r: Int, c: Color) extends Shape
   case class Square(s: Int)           extends Shape
 
-  enum Tree[+A] derives Bottom:
+  // explicit instances for generic classes whose bottom does not need a `Bottom[A]` (`derives` would require one)
+  enum Tree[+A]:
       case Leaf(value: Option[A])
       case Node(left: Int, right: Int)
+  object Tree { given [A]: Bottom[Tree[A]] = Bottom.derived }
 
-  case class Inner[A](a: Option[A], n: Int) derives Bottom
+  case class Inner[A](a: Option[A], n: Int)
+  object Inner { given [A]: Bottom[Inner[A]] = Bottom.derived }
   // manual instances
   case class Custom(n: Int)
   object Custom { given Bottom[Custom] = Bottom.provide(Custom(42)) }
   case class GenericCustom[A](n: Int)
   object GenericCustom { given manual[A]: Bottom[GenericCustom[A]] = Bottom.provide(GenericCustom(7)) }
-  case class WithManual[A](c: Custom, g: GenericCustom[A]) derives Bottom
+  case class WithManual[A](c: Custom, g: GenericCustom[A])
+  object WithManual { given [A]: Bottom[WithManual[A]] = Bottom.derived }
 
   sealed trait ManualHead derives Bottom
   case class First(n: Int) extends ManualHead
@@ -37,19 +41,25 @@ object BottomDerivationTest {
   enum PlainEnum:
       case A(p: Plain)
       case B
-  case class UsesPlain[A](p: Plain, q: Plain, e: PlainEnum, o: Option[A]) derives Bottom
+  case class UsesPlain[A](p: Plain, q: Plain, e: PlainEnum, o: Option[A])
+  object UsesPlain { given [A]: Bottom[UsesPlain[A]] = Bottom.derived }
 
   // an instance only visible in the companion of a nested generic class
   case class Hidden(n: Int)
-  case class HasHidden[A](h: Hidden) derives Bottom
-  object HasHidden { given Bottom[Hidden] = Bottom.provide(Hidden(5)) }
-  case class NestsHidden[A](x: HasHidden[A]) derives Bottom
+  case class HasHidden[A](h: Hidden)
+  object HasHidden {
+    given Bottom[Hidden]            = Bottom.provide(Hidden(5))
+    given [A]: Bottom[HasHidden[A]] = Bottom.derived
+  }
+  case class NestsHidden[A](x: HasHidden[A])
+  object NestsHidden { given [A]: Bottom[NestsHidden[A]] = Bottom.derived }
 
-  case class Outer[A](x: Inner[A], y: Inner[A], shape: Shape, tree: Tree[A]) derives Bottom
+  case class Outer[A](x: Inner[A], y: Inner[A], shape: Shape, tree: Tree[A])
+  object Outer { given [A]: Bottom[Outer[A]] = Bottom.derived }
 }
 
 class BottomDerivationTest extends munit.FunSuite {
-  import BottomDerivationTest.{*, given}
+  import BottomDerivationTest.*
 
   test("singleton") {
     assertEquals(Bottom[Single.type].empty, Single)

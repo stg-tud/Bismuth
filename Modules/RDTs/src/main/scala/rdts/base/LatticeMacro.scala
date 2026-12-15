@@ -21,8 +21,7 @@ import scala.quoted.*
   *
   *  - Products merge and compare field wise.
   *  - Sums: values of the same case are merged by the lattice of that case, otherwise the value whose case has the
-  *    larger ordinal wins (`enum E { case A, B, C }` gives `A < B < C`). The root may use a different [[Ordering]]
-  *    of the ordinals, see [[Lattice.sumLattice]]; nested sums use the natural one.
+  *    larger ordinal wins (`enum E { case A, B, C }` gives `A < B < C`).
   *  - Singletons: all values are equal, merge returns the left value.
   *
   * Recursive types are supported: a recursive occurrence calls the method of the enclosing type, an instance that
@@ -40,12 +39,7 @@ object LatticeMacro {
     override def toString: String                           = s"DerivedLattice[$label]"
   }
 
-  def derive[T: Type](using Quotes): Expr[Lattice[T]] = deriveImpl[T](None)
-
-  def deriveWithOrdering[T: Type](ordering: Expr[Ordering[Int]])(using Quotes): Expr[Lattice[T]] =
-    deriveImpl[T](Some(ordering))
-
-  private def deriveImpl[T: Type](rootOrdering: Option[Expr[Ordering[Int]]])(using Quotes): Expr[Lattice[T]] = {
+  def derive[T: Type](using Quotes): Expr[Lattice[T]] = {
     import quotes.reflect.*
 
     val owner = Symbol.spliceOwner
@@ -149,20 +143,20 @@ object LatticeMacro {
       */
     def latticeOf(tpe: TypeRepr): Entry =
       entries.find(_.tpe =:= tpe).getOrElse:
-          if isSingleton(tpe) then derive(tpe, None)
+          if isSingleton(tpe) then derive(tpe)
           else
               Implicits.search(latticeType(tpe)) match
                   case found: ImplicitSearchSuccess   => useInstance(tpe, found.tree)
                   case failure: ImplicitSearchFailure =>
-                    if isCaseClass(tpe) || sumMirror(tpe).isDefined then derive(tpe, None)
+                    if isCaseClass(tpe) || sumMirror(tpe).isDefined then derive(tpe)
                     else fail(s"no Lattice instance for ${tpe.show}: ${failure.explanation}")
 
-    def derive(tpe: TypeRepr, ordering: Option[Expr[Ordering[Int]]]): Entry =
+    def derive(tpe: TypeRepr): Entry =
       if isSingleton(tpe) then register(Entry(tpe, (l, _) => l, (_, _) => Literal(BooleanConstant(true))))
       else if isCaseClass(tpe) then deriveProduct(tpe)
       else
           sumMirror(tpe) match
-              case Some((mirror, cases)) => deriveSum(tpe, mirror, cases, ordering)
+              case Some((mirror, cases)) => deriveSum(tpe, mirror, cases)
               case None                  => fail(s"${tpe.show} is not a case class, singleton, or sum type")
 
     def deriveProduct(tpe: TypeRepr): Entry = {
@@ -188,28 +182,14 @@ object LatticeMacro {
       )
     }
 
-    def deriveSum(
-        tpe: TypeRepr,
-        mirror: Term,
-        cases: List[TypeRepr],
-        ordering: Option[Expr[Ordering[Int]]]
-    ): Entry = {
+    def deriveSum(tpe: TypeRepr, mirror: Term, cases: List[TypeRepr]): Entry = {
       val n         = entries.size
       val mirrorSym = Symbol.newVal(owner, s"sm$n", mirror.tpe.widen, Flags.EmptyFlags, Symbol.noSymbol)
       vals += ValDef(mirrorSym, Some(mirror.changeOwner(mirrorSym)))
-      val orderingSym = ordering.map: o =>
-          val sym = Symbol.newVal(owner, s"ord$n", TypeRepr.of[Ordering[Int]], Flags.EmptyFlags, Symbol.noSymbol)
-          vals += ValDef(sym, Some(o.asTerm.changeOwner(sym)))
-          sym
 
       lazy val caseLattices = cases.map(latticeOf)
 
       def ordinal(v: Term): Expr[Int] = Select.unique(Ref(mirrorSym), "ordinal").appliedTo(v).asExprOf[Int]
-
-      /** `true` if the ordinal of the left value is smaller */
-      def less(lo: Expr[Int], ro: Expr[Int]): Expr[Boolean] = orderingSym match
-          case Some(sym) => '{ ${ Ref(sym).asExprOf[Ordering[Int]] }.compare($lo, $ro) < 0 }
-          case None      => '{ $lo < $ro }
 
       /** Applies the operation of the case with ordinal `lo` (both values are known to be of that case). */
       def byCase(lo: Expr[Int], l: Term, r: Term, op: (Entry, Term, Term) => Term, default: Term): Term =
@@ -234,7 +214,7 @@ object LatticeMacro {
                   val lo = ${ ordinal(l) }
                   val ro = ${ ordinal(r) }
                   if lo == ro then ${ byCase('lo, l, r, (lat, lc, rc) => lat.merge(lc, rc), l).asExprOf[t] }
-                  else if ${ less('lo, 'ro) } then $re
+                  else if lo < ro then $re
                   else $le
                 }.asTerm,
               (l, r) =>
@@ -246,13 +226,13 @@ object LatticeMacro {
                         byCase('lo, l, r, (lat, lc, rc) => lat.subsumption(lc, rc), Literal(BooleanConstant(true)))
                           .asExprOf[Boolean]
                       }
-                  else ${ less('lo, 'ro) }
+                  else lo < ro
                 }.asTerm
             )
     }
 
     val root      = TypeRepr.of[T].dealias
-    val rootEntry = derive(root, rootOrdering)
+    val rootEntry = derive(root)
 
     val result = '{
       new DerivedLattice[T](

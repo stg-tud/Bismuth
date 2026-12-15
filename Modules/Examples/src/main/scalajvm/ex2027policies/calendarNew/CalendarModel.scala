@@ -8,7 +8,6 @@ import ex2026accessControl.authz.travelplanner.Sync
 
 import scalafx.beans.property.StringProperty
 import scalafx.collections.ObservableBuffer
-import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicReference
 import scalafx.application.Platform
 

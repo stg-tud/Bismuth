@@ -2,7 +2,6 @@ package ex2027policies.openTravelPlanner
 
 import ex2027policies.scoped.ScopedDeltaPolicy
 import PlanScope.*
-import TravelPlan.{*, given}
 import rdts.datatypes.LastWriterWins
 import rdts.filters.PermissionTree
 

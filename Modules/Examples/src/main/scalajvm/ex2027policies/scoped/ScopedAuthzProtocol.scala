@@ -1,7 +1,6 @@
 package ex2027policies.scoped
 
-import channels.authz.{AuthzEvent, AuthzEventGraph}
-import channels.crypto.Ed25519.given
+import channels.authz.{AuthzEvent}
 
 import channels.MessagingIO
 import channels.routing.Routing

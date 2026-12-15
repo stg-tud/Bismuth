@@ -1,7 +1,6 @@
 package ex2027policies.calendar
 
 import ex2027policies.calendar.replica.Replica
-import rdts.base.ReplicaId
 import channels.crypto.PrivateIdentity
 import channels.crypto.IdentityFactory
 

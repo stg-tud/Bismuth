@@ -143,42 +143,10 @@ object Lattice {
 
   given singletonLattice[A <: Singleton](using A <:< Singleton): Lattice[A] = Lattice.assertEquals
 
-  /** Tuples inside derived types are derived inline; this provides pairs when summoned directly. */
-  given pairLattice[A: Lattice, B: Lattice]: Lattice[(A, B)] = derived
-
   /** Derives the lattice of a case class, singleton, or sum type at compile time, see [[LatticeMacro]].
     * Sums consider later defined constructors (larger ordinals) as larger.
     * Notably, this implies `Left < Right` for [[Either]].
     * For an `enum E { case A, B, C }` it will be `A < B < C`
     */
   inline def derived[T]: Lattice[T] = ${ LatticeMacro.derive[T] }
-
-  /** Sum lattice with a custom [[Ordering]] of the ordinals, see [[derived]] for the default. */
-  inline def sumLattice[T](using ordering: Ordering[Int]): Lattice[T] =
-    ${ LatticeMacro.deriveWithOrdering[T]('ordering) }
-
-  inline def productLattice[T <: Product]: Lattice[T] = ${ LatticeMacro.derive[T] }
-
-  trait OrdinalLattices[T] {
-    def compare(left: T, right: T): Int
-    def lattice(elem: T): Lattice[T]
-  }
-
-  object Derivation {
-
-    class SumLattice[T](ol: OrdinalLattices[T]) extends Lattice[T] {
-
-      def merge(left: T, right: T): T =
-        ol.compare(left, right) match
-            case 0          => ol.lattice(left).merge(left, right)
-            case x if x < 0 => right
-            case x if x > 0 => left
-
-      override def subsumption(left: T, right: T): Boolean =
-        ol.compare(left, right) match
-            case 0     => ol.lattice(left).subsumption(left, right)
-            case other => other < 0
-    }
-
-  }
 }

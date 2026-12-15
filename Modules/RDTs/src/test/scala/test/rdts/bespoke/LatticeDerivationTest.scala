@@ -31,10 +31,6 @@ object LatticeDerivationTest {
     def of(n: Int): Priv = Priv(n)
     given Lattice[Priv] = Lattice.derived
   }
-
-  enum Workflow:
-      case Draft(rev: Int)
-      case Done(rev: Int)
 }
 
 class LatticeDerivationTest extends munit.FunSuite {
@@ -78,16 +74,6 @@ class LatticeDerivationTest extends munit.FunSuite {
       Tree(1, Map("a" -> Tree(2, Map("x" -> Tree(3, Map.empty))), "b" -> Tree(4, Map.empty)))
     )
     assert(Lattice.subsumption(Tree(0, Map("a" -> Tree(1, Map.empty))), Lattice.merge(l, r)))
-  }
-
-  test("sum lattice with custom ordering of the cases") {
-    val reversed = Lattice.sumLattice[Workflow](using Ordering.Int.reverse)
-    assertEquals(reversed.merge(Workflow.Draft(1), Workflow.Done(5)), Workflow.Draft(1))
-    assertEquals(reversed.merge(Workflow.Draft(1), Workflow.Draft(5)), Workflow.Draft(5))
-    assert(reversed.subsumption(Workflow.Done(5), Workflow.Draft(1)))
-
-    val natural = Lattice.derived[Workflow]
-    assertEquals(natural.merge(Workflow.Draft(1), Workflow.Done(5)), Workflow.Done(5))
   }
 
   test("private constructor, derived in the companion") {

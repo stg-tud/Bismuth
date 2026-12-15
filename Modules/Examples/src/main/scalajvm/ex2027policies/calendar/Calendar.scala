@@ -1,6 +1,5 @@
 package ex2027policies.calendar
 
-import ex2027policies.calendar.Calendar.randomIdentifier
 import rdts.base.{Bottom, Lattice, ReplicaId}
 import rdts.datatypes.LastWriterWins
 import ex2021encfxtodo.crdt.ObserveRemoveMap

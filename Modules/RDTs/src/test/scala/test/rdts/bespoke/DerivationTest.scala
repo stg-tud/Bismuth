@@ -21,14 +21,8 @@ enum TestEnum:
     case B
     case C(x: Int)
 object TestEnum:
-    given Lattice[TestEnum] =
-        given Lattice[TestEnum.A.type] = Lattice.derived
-        given Lattice[TestEnum.B.type] = Lattice.derived
-        given Lattice[TestEnum.C]      = Lattice.derived
-        Lattice.sumLattice
-    given Bottom[TestEnum] =
-        given Bottom[TestEnum.A.type] = Bottom.derived
-        Bottom.derived
+    given Lattice[TestEnum] = Lattice.derived
+    given Bottom[TestEnum]  = Bottom.derived
 
     given Arbitrary[TestEnum] = Arbitrary:
         Arbitrary.arbitrary[Int].flatMap: i =>

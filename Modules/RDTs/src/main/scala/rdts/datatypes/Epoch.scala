@@ -1,6 +1,5 @@
 package rdts.datatypes
 
-import rdts.base.Lattice.OrdinalLattices
 import rdts.base.{Bottom, Decompose, Lattice}
 import rdts.time.Time
 
@@ -27,12 +26,15 @@ object Epoch {
   given decomposeInstance[E: Decompose]: Decompose[Epoch[E]] =
       case Epoch(c, v) => Decompose.decompose(v).map(Epoch(c, _))
 
-  given latticeInstance[E: Lattice as E]: Lattice[Epoch[E]] = {
-    given Lattice[Time] = Lattice.assertEquals
-    val prodEpoche      = Lattice.productLattice[Epoch[E]]
-    Lattice.Derivation.SumLattice[Epoch[E]](new OrdinalLattices[Epoch[E]] {
-      override def compare(left: Epoch[E], right: Epoch[E]): Int = java.lang.Long.compare(left.counter, right.counter)
-      override def lattice(elem: Epoch[E]): Lattice[Epoch[E]]    = prodEpoche
-    })
+  /** The larger epoch wins, values of the same epoch are merged. */
+  given latticeInstance[E: Lattice as E]: Lattice[Epoch[E]] = new Lattice[Epoch[E]] {
+    override def merge(left: Epoch[E], right: Epoch[E]): Epoch[E] =
+      if left.counter < right.counter then right
+      else if left.counter > right.counter then left
+      else Epoch(left.counter, E.merge(left.value, right.value))
+
+    override def subsumption(left: Epoch[E], right: Epoch[E]): Boolean =
+      if left.counter == right.counter then E.subsumption(left.value, right.value)
+      else left.counter < right.counter
   }
 }

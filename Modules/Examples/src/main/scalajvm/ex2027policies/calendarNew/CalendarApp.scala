@@ -1,9 +1,8 @@
 package ex2027policies.calendarNew
 
-import channels.crypto.{IdentityFactory, PrivateIdentity, PublicIdentity}
+import channels.crypto.{IdentityFactory, PrivateIdentity}
 import channels.authz.AuthzEvent
-import ex2026accessControl.authz.travelplanner.{Sync, SyncImpl}
-import rdts.base.{ReplicaId, Uid}
+import ex2026accessControl.authz.travelplanner.{Sync}
 
 import scala.io.StdIn
 

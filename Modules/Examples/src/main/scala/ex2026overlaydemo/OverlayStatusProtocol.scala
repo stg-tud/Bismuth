@@ -20,7 +20,7 @@ object OverlayStatusProtocol {
   }
   object PeerState {
     given Bottom[PeerState]         = Bottom.provide(PeerState.Passive)
-    given Lattice[PeerState]        = Lattice.sumLattice
+    given Lattice[PeerState]        = Lattice.derived
     given JsonValueCodec[PeerState] = JsonCodecMaker.make
   }
 

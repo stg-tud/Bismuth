@@ -1,6 +1,6 @@
 package ex2025recipebook
 
-import ex2025recipebook.Ingredient.{Delta, stringBottom}
+import ex2025recipebook.Ingredient.Delta
 import rdts.base.{Bottom, Lattice, Redundancy, ReplicaId}
 import rdts.datatypes.LastWriterWins
 import rdts.syntax.deltalens.*

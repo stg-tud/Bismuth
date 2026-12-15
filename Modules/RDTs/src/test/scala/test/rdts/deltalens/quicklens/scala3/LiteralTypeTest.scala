@@ -1,7 +1,6 @@
 package test.rdts.deltalens.quicklens.scala3
 
 import rdts.base.Bottom
-import test.rdts.deltalens.quicklens.given
 import rdts.syntax.deltalens.*
 
 object LiteralTypeTestData {

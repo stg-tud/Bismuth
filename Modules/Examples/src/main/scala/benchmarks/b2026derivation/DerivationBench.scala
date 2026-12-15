@@ -21,8 +21,6 @@ import scala.deriving.Mirror
 object DerivationBench {
 
   given Bottom[String] = Bottom.provide("")
-  // required by the derived instances of the generic classes (type class bound on A), unused by the fields
-  given Lattice[String] = Lattice.assertEquals
 
   // ----- monomorphic -----
 
@@ -76,7 +74,9 @@ object DerivationBench {
       second: PolyChapter[A],
       third: PolyChapter[A],
       contributors: ReplicatedSet[A],
-  ) derives Bottom, Lattice
+  ) derives Bottom
+  // explicit, as `derives Lattice` would require an (unused) `Lattice[A]`
+  object PolyBook { given [A]: Lattice[PolyBook[A]] = Lattice.derived }
 
   // ----- previous, Mirror based Bottom derivation (one level) -----
 

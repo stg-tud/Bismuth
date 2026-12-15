@@ -1,8 +1,6 @@
 package ex2027policies.calendarNew.auth
 
-import ex2027policies.scoped.ScopedAuthzProtocol
-import channels.{MessagingIO, Timers}
-import channels.connection.{Abort, NioTCP, NioTcpConnectionDetailsResolver}
+import channels.connection.{Abort, NioTCP}
 import channels.connection.tls.Tls
 import channels.crypto.{Hash, PrivateIdentity}
 import ex2027policies.calendarNew.auth.SyncInvitation
