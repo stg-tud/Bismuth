@@ -8,7 +8,8 @@ case class GrowOnlyCounter(inner: Map[Uid, Int] = Map.empty) {
   def inc()(using ReplicaId): GrowOnlyCounter                       = add(1)
   def add(amount: Int)(using replicaId: ReplicaId): GrowOnlyCounter =
       require(amount >= 0, "may not decrease counter")
-      GrowOnlyCounter(Map(replicaId.uid -> (inner.getOrElse(replicaId.uid, 0) + amount)))
+      // `Map.empty.updated` instead of `Map(k -> v)`, which goes through varargs and a builder
+      GrowOnlyCounter(Map.empty.updated(replicaId.uid, inner.getOrElse(replicaId.uid, 0) + amount))
 }
 
 /** A GCounter is a Delta CRDT modeling an increment-only counter. */
