@@ -3,7 +3,7 @@ package rdts.base
 import rdts.time.Dots
 
 import scala.collection.immutable.Queue
-import scala.compiletime.{summonAll, summonInline}
+import scala.compiletime.summonAll
 import scala.deriving.Mirror
 
 /** Provides an [[empty]] value of type [[A]]
@@ -60,18 +60,8 @@ object Bottom {
 
   given pairBottom[A: Bottom, B: Bottom]: Bottom[(A, B)] = Bottom.derived
 
-  inline def derived[T](using m: Mirror.Of[T]): Bottom[T] =
-    inline m match
-        case pm: Mirror.ProductOf[T] => productBottom[T](using pm)
-        case sm: Mirror.SumOf[T]     => sumBottom[T](using sm)
-
-  inline def sumBottom[T](using sm: Mirror.SumOf[T]): Bottom[T] =
-      val bottoms: Bottom[Derived.Head[sm.MirroredElemTypes]] = summonInline
-      Derived.SumBottom[T](sm, bottoms)
-
-  inline def productBottom[T](using pm: Mirror.ProductOf[T]): Bottom[T] =
-      val bottoms = summonAll[Tuple.Map[pm.MirroredElemTypes, Bottom]]
-      Derived.ProductBottom(pm, bottoms)
+  /** Derives the bottom of a case class, singleton, or sum type at compile time, see [[BottomMacro]]. */
+  inline def derived[T](using m: Mirror.Of[T]): Bottom[T] = ${ BottomMacro.derive[T] }
 
   // Assumes that structural equality of Bottom.empty is valid for all factors of product
   inline def deriveStructural[T](using pm: Mirror.ProductOf[T]): Bottom[T] =
@@ -80,47 +70,4 @@ object Bottom {
         Tuple.fromArray:
             bottoms.toArray.mapInPlace(_.asInstanceOf[Bottom[AnyRef]].empty)
       ))
-
-  object Derived {
-
-    type Head[X <: Tuple] = X match {
-      case x *: _ => x
-    }
-
-    class ProductBottom[T](pm: Mirror.ProductOf[T], bottoms: Tuple) extends Bottom[T] {
-      override val empty: T =
-        pm.fromProduct(
-          Tuple.fromArray:
-              bottoms.toArray.mapInPlace(_.asInstanceOf[Bottom[AnyRef]].empty)
-        )
-      extension (value: T)
-          override def isEmpty: Boolean =
-            value.asInstanceOf[Product].productIterator.zipWithIndex.forall: (v, i) =>
-                bottoms.productElement(i).asInstanceOf[Bottom[Any]].isEmpty(v)
-    }
-
-    class SumBottom[T](sm: Mirror.SumOf[T], bottoms: Bottom[Head[sm.MirroredElemTypes]])
-        extends Bottom[T] {
-      override def empty: T = bottoms.empty.asInstanceOf[T]
-      extension (value: T)
-          override def isEmpty: Boolean =
-            sm.ordinal(value) == 0 && bottoms.isEmpty(value.asInstanceOf[Head[sm.MirroredElemTypes]])
-    }
-
-  }
 }
-
-case class BottomOpt[A](maybeBottom: Option[Bottom[A]]):
-    inline def withBottom[R](inline block: Bottom[A] ?=> R): Option[R] = maybeBottom match
-        case Some(value) => Some(block(using value))
-        case None        => None
-
-object BottomOpt:
-    inline def explicit[A, R](using inline bo: BottomOpt[A])(inline block: Bottom[A] => R): Option[R] =
-      bo.withBottom(bo ?=> block(bo))
-
-    inline given bottomOpt[A]: BottomOpt[A] =
-      BottomOpt:
-          scala.compiletime.summonFrom:
-              case b: Bottom[A] => Some(b)
-              case _            => None

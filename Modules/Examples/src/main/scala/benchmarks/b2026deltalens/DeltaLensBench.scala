@@ -15,7 +15,9 @@ import java.util.concurrent.TimeUnit
   * Two variants of the same shape exist:
   *  - `Mono*`: monomorphic classes, `derives Bottom` yields a cached `given` whose `empty` is a `val`.
   *  - `Poly*`: classes with a type parameter, `derives Bottom` yields a `given def`, so each summon rebuilds the
-  *    whole (nested) bottom value.
+  *    bottom value.
+  *
+  * Only the roots derive `Bottom`, the nested classes are derived inline (see `rdts.base.BottomMacro`).
   */
 object DeltaLensBench {
 
@@ -29,21 +31,21 @@ object DeltaLensBench {
       tags: ReplicatedSet[String],
       views: GrowOnlyCounter,
       owner: MultiVersionRegister[String],
-  ) derives Bottom
+  )
 
   case class MonoSection(
       meta: MonoMeta,
       paragraphs: ReplicatedList[String],
       likes: GrowOnlyCounter,
       status: LastWriterWins[String],
-  ) derives Bottom
+  )
 
   case class MonoChapter(
       meta: MonoMeta,
       intro: MonoSection,
       body: MonoSection,
       outro: MonoSection,
-  ) derives Bottom
+  )
 
   case class MonoBook(
       meta: MonoMeta,
@@ -61,21 +63,21 @@ object DeltaLensBench {
       tags: ReplicatedSet[A],
       views: GrowOnlyCounter,
       owner: MultiVersionRegister[A],
-  ) derives Bottom
+  )
 
   case class PolySection[A](
       meta: PolyMeta[A],
       paragraphs: ReplicatedList[A],
       likes: GrowOnlyCounter,
       status: LastWriterWins[A],
-  ) derives Bottom
+  )
 
   case class PolyChapter[A](
       meta: PolyMeta[A],
       intro: PolySection[A],
       body: PolySection[A],
       outro: PolySection[A],
-  ) derives Bottom
+  )
 
   case class PolyBook[A](
       meta: PolyMeta[A],

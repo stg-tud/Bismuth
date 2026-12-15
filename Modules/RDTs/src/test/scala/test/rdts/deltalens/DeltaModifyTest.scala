@@ -456,4 +456,35 @@ class DeltaModifyTest extends munit.FunSuite {
     val bottomPerson = Person("BOTTOM", 42, Address("BOTTOM", 42))
     assertEquals(delta, Crate(42, Box("BOTTOM", Person("BOTTOM", 42, Address("BOTTOM", 12346)), bottomPerson)))
   }
+
+  // below the map the element bottom is summoned again, so `Room` needs an instance; `Door` is derived inline
+  case class Room(title: LastWriterWins[String], seats: Int, door: Door) derives Bottom
+  case class Door(color: String, width: Int)
+  case class Building(name: String, rooms: Map[String, Room], tags: Set[String]) derives Bottom
+
+  test("case class with a nested case class inside a map") {
+    val building = Building(
+      "hq",
+      Map("a" -> Room(LastWriterWins.now("lobby"), 10, Door("red", 2)), "b" -> Room(LastWriterWins.now("lab"), 4, Door("blue", 1))),
+      Set("x")
+    )
+
+    val delta = building.deltaModify(_.rooms.at("a").door.width).using(_ + 1)
+
+    val bottomTitle = Bottom[LastWriterWins[String]].empty
+    assertEquals(delta, Building("BOTTOM", Map("a" -> Room(bottomTitle, 42, Door("BOTTOM", 3))), Set.empty))
+
+    val lens = modifyLens[Building](_.rooms.at("a").door.width).using(_ + 1)
+    assertEquals(lens(building), delta)
+
+    val eachDelta = building.deltaModify(_.rooms.each.seats).using(_ * 2)
+    assertEquals(
+      eachDelta,
+      Building(
+        "BOTTOM",
+        Map("a" -> Room(bottomTitle, 20, Door("BOTTOM", 42)), "b" -> Room(bottomTitle, 8, Door("BOTTOM", 42))),
+        Set.empty
+      )
+    )
+  }
 }
