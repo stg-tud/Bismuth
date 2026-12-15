@@ -111,6 +111,8 @@ lazy val examples = projectMatrix.in(file("Modules/Examples"))
     scalacOptions += "-Wconf:msg=initialized|initialization&src=.*(scala/swing|reactives/operator)/.*:s",
     libraryDependencies ++= jsoniterScala,
     libraryDependencies += pprint,
+    // original quicklens, as a baseline for the delta lens benchmarks
+    libraryDependencies += "com.softwaremill.quicklens" %% "quicklens" % "1.9.15",
   )
   .jvmPlatform(
     scalaVersions = Seq(s3v),

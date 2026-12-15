@@ -4,11 +4,13 @@ import org.openjdk.jmh.annotations.*
 import rdts.base.{Bottom, ReplicaId}
 import rdts.datatypes.{GrowOnlyCounter, LastWriterWins, MultiVersionRegister, ReplicatedList, ReplicatedSet}
 import rdts.syntax.deltalens.*
+// only `modify`, the other path extensions (`each`, …) would clash with the delta lens ones
+import com.softwaremill.quicklens.modify
 
 import java.util.concurrent.TimeUnit
 
-/** Compares `modify` against `deltaModify` on a wide and deep case class structure, where the untouched siblings
-  * along the path are filled from the root's `Bottom.empty`.
+/** Compares `modify` of the original quicklens against `deltaModify` on a wide and deep case class structure, where
+  * the untouched siblings along the path are filled from the root's `Bottom.empty`.
   *
   * Two variants of the same shape exist:
   *  - `Mono*`: monomorphic classes, `derives Bottom` yields a cached `given` whose `empty` is a `val`.
