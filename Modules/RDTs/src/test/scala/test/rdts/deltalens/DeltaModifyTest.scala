@@ -328,6 +328,19 @@ class DeltaModifyTest extends munit.FunSuite {
     assertEquals(res, Person("BOTTOM", 42, Address("MAIN ST", 42)))
   }
 
+  test("deltaModifyLens through collections uses the element bottoms, also when reused") {
+    val eachLens = modifyLens[Team](_.members.each.address.zip).using(_ + 1)
+    val atLens   = modifyLens[Team](_.members.at(1).name).using(_.toUpperCase)
+
+    val bottomPerson = Person("BOTTOM", 42, Address("BOTTOM", 42))
+    for _ <- 1 to 2 do
+        assertEquals(
+          eachLens(team),
+          Team("BOTTOM", List(Person("BOTTOM", 42, Address("BOTTOM", 12346)), Person("BOTTOM", 42, Address("BOTTOM", 11112))))
+        )
+        assertEquals(atLens(team), Team("BOTTOM", List(bottomPerson, Person("BOB", 42, Address("BOTTOM", 42)))))
+  }
+
   // ── deltaModifyAllLens ──────────────────────────────────────────────────────────
 
   test("deltaModifyAllLens produces a multi-path delta lens") {

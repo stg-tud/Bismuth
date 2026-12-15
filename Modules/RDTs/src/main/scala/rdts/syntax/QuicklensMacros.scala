@@ -3,6 +3,7 @@ package rdts.syntax
 import rdts.base.Bottom
 import rdts.syntax.deltalens.{PathLazyModify, PathModify}
 
+import scala.collection.mutable.ListBuffer
 import scala.quoted.*
 
 object QuicklensMacros {
@@ -18,23 +19,42 @@ object QuicklensMacros {
 
   def from[T: Type, R: Type](f: Expr[T => R])(using Quotes): Expr[T] => Expr[R] = (x: Expr[T]) => '{ $f($x) }
 
-  def modifyLensApplyImpl[T, U](path: Expr[T => U])(using
-      Quotes,
-      Type[T],
-      Type[U]
-  ): Expr[PathLazyModify[T, U]] = '{
-    PathLazyModify { (t, mod) =>
-      ${
-        toPathModify('t, modifyImpl('t, Seq(path)))
-      }.using(mod)
-    }
-  }
+  def modifyLensApplyImpl[T: Type, U: Type](path: Expr[T => U])(using Quotes): Expr[PathLazyModify[T, U]] =
+    lensImpl(Seq(path))
 
   def modifyAllLensApplyImpl[T: Type, U: Type](
       path1: Expr[T => U],
       paths: Expr[Seq[T => U]]
   )(using Quotes): Expr[PathLazyModify[T, U]] =
-    '{ PathLazyModify((t, mod) => ${ modifyAllImpl('t, path1, paths) }.using(mod)) }
+    paths match
+        case Varargs(args) => lensImpl(path1 +: args)
+
+  /** Collects the bottom instances needed by a lens, so they are summoned once when the lens is created instead of on
+    * every application. Bottoms are immutable values, so sharing them is safe. Untyped, because the reflection types
+    * depend on the `Quotes` instance.
+    */
+  private class BottomHoist(val owner: Any) {
+    val vals: ListBuffer[Any]         = ListBuffer.empty
+    val symbols: ListBuffer[(Any, Any)] = ListBuffer.empty
+  }
+
+  private def lensImpl[T: Type, U: Type](paths: Seq[Expr[T => U]])(using quotes: Quotes): Expr[PathLazyModify[T, U]] = {
+    import quotes.reflect.*
+    val hoist = BottomHoist(Symbol.spliceOwner)
+    val tpe   = MethodType(List("t", "mod"))(_ => List(TypeRepr.of[T], TypeRepr.of[U => U]), _ => TypeRepr.of[T])
+    val fun   = Lambda(
+      Symbol.spliceOwner,
+      tpe,
+      {
+        case (meth, List(t: Term, mod: Term)) =>
+          val f = modifyImpl(t.asExprOf[T], paths, Some(hoist))
+          '{ $f(${ mod.asExprOf[U => U] }) }.asTerm.changeOwner(meth)
+        case _ => report.errorAndAbort("unexpected lambda parameters")
+      }
+    )
+    val lens = '{ PathLazyModify[T, U](${ fun.asExprOf[(T, U => U) => T] }) }.asTerm
+    Block(hoist.vals.toList.asInstanceOf[List[Statement]], lens).asExprOf[PathLazyModify[T, U]]
+  }
 
   def modifyAllImpl[S: Type, A: Type](
       obj: Expr[S],
@@ -57,9 +77,31 @@ object QuicklensMacros {
 
   private def modifyImpl[S: Type, A: Type](
       obj: Expr[S],
-      focuses: Seq[Expr[S => A]]
+      focuses: Seq[Expr[S => A]],
+      hoist: Option[BottomHoist] = None
   )(using quotes: Quotes): Expr[(A => A) => S] = {
     import quotes.reflect.*
+
+    /** The `Bottom` instance for `tpe`. For lenses, a reference to an instance summoned when the lens is created. */
+    def summonBottom(tpe: TypeRepr): Term =
+      tpe.asType match
+          case '[τ] =>
+            def summoned = Expr.summon[Bottom[τ]].getOrElse(
+              report.errorAndAbort(s"Could not find implicit for type ${Type.show[Bottom[τ]]}")
+            ).asTerm
+            hoist match
+                case None    => summoned
+                case Some(h) =>
+                  val existing = h.symbols.collectFirst { case (t: TypeRepr @unchecked, sym) if t =:= tpe => sym }
+                  val sym      = existing.getOrElse {
+                    val owner = h.owner.asInstanceOf[Symbol]
+                    val sym   =
+                      Symbol.newVal(owner, s"bottom${h.vals.size}", TypeRepr.of[Bottom[τ]], Flags.EmptyFlags, Symbol.noSymbol)
+                    h.vals += ValDef(sym, Some(summoned.changeOwner(sym)))
+                    h.symbols += (tpe -> sym)
+                    sym
+                  }
+                  Ref(sym.asInstanceOf[Symbol])
 
     def unsupportedShapeInfo(tree: Tree) =
       s"Unsupported path element. Path must have shape: _.field1.field2.each.field3.(...), got: ${tree.show}"
@@ -370,15 +412,7 @@ object QuicklensMacros {
         val bottomTerm =
           if !delta
           then obj
-          else bottomHint.getOrElse:
-              obj.tpe.widen.asType match
-                  case '[τ] => '{
-                      ${
-                        Expr.summon[Bottom[τ]].getOrElse(
-                          report.errorAndAbort(s"Could not find implicit for type ${Type.show[Bottom[τ]]}")
-                        )
-                      }.empty
-                    }.asTerm
+          else bottomHint.getOrElse(Select.unique(summonBottom(obj.tpe.widen), "empty"))
 
         // bind the bottom once, otherwise it is evaluated for the receiver and each `copy$default$N`
         ValDef.let(owner, "bottom", bottomTerm) { bottom =>
@@ -451,13 +485,7 @@ object QuicklensMacros {
         // second (using) parameter list.
         val termClauses = fMethod.paramSymss.filterNot(_.headOption.exists(_.isType))
         if termClauses.sizeIs <= 1 then applied
-        else
-            f.typeTree.tpe.asType match
-                case '[t] =>
-                  val bottom = Expr.summon[Bottom[t]].getOrElse(
-                    report.errorAndAbort(s"Could not find implicit for type ${Type.show[Bottom[t]]}")
-                  )
-                  Apply(applied, List(bottom.asTerm))
+        else Apply(applied, List(summonBottom(f.typeTree.tpe)))
 
     def accumulateToCopy(
         owner: Symbol,

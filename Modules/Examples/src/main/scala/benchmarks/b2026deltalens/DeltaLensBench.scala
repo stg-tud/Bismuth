@@ -150,6 +150,20 @@ class DeltaLensBench {
   @Benchmark def polyDeepDelta(): PolyBook[String] =
     poly.deltaModify(_.second.body.meta.views).using(_.inc())
 
+  // --- pre-defined lenses: the bottom instances are summoned once when the lens is created ---
+
+  val monoShallowLens: MonoBook => MonoBook = modifyLens[MonoBook](_.contributors).using(_.add("x"))
+  val polyShallowLens: PolyBook[String] => PolyBook[String] =
+    modifyLens[PolyBook[String]](_.contributors).using(_.add("x"))
+  val monoDeepLens: MonoBook => MonoBook = modifyLens[MonoBook](_.second.body.meta.views).using(_.inc())
+  val polyDeepLens: PolyBook[String] => PolyBook[String] =
+    modifyLens[PolyBook[String]](_.second.body.meta.views).using(_.inc())
+
+  @Benchmark def monoShallowDeltaLens(): MonoBook         = monoShallowLens(mono)
+  @Benchmark def polyShallowDeltaLens(): PolyBook[String] = polyShallowLens(poly)
+  @Benchmark def monoDeepDeltaLens(): MonoBook            = monoDeepLens(mono)
+  @Benchmark def polyDeepDeltaLens(): PolyBook[String]    = polyDeepLens(poly)
+
   // --- baseline: cost of just obtaining the bottom ---
 
   @Benchmark def monoBottom(): MonoBook         = Bottom[MonoBook].empty
