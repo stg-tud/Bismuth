@@ -3,7 +3,6 @@ package rdts.base
 import scala.annotation.targetName
 import scala.collection.IterableOps
 import scala.collection.immutable.MapOps
-import scala.compiletime.summonAll
 import scala.deriving.Mirror
 
 /** A lattice describes a set of values where we always can [[merge]] two values and get a “consistent” result.
@@ -144,28 +143,21 @@ object Lattice {
 
   given singletonLattice[A <: Singleton](using A <:< Singleton): Lattice[A] = Lattice.assertEquals
 
-  /** This causes tuple lattices to be generally derivable implicitly,
-    * without making all products derivable implicitly.
-    */
-  inline given tupleLattice[T <: Tuple](using pm: Mirror.ProductOf[T]): Lattice[T] = derived
+  /** Tuples inside derived types are derived inline; this provides pairs when summoned directly. */
+  given pairLattice[A: Lattice, B: Lattice]: Lattice[(A, B)] = derived
 
-  inline def derived[T <: Product: Mirror.ProductOf]: Lattice[T] = productLattice
-
-  /** Sum Lattice merges considers later defined (those with larger ordinals) constructors as larger.
+  /** Derives the lattice of a case class, singleton, or sum type at compile time, see [[LatticeMacro]].
+    * Sums consider later defined constructors (larger ordinals) as larger.
     * Notably, this implies `Left < Right` for [[Either]].
-    * Unfortunately the Scala standard library defines option in the wrong order,
-    * and in Scala 3.8.0 this causes sum lattice to not work for option automatically anymore.
-    * See https://github.com/scala/scala3/issues/25003
     * For an `enum E { case A, B, C }` it will be `A < B < C`
     */
-  inline def sumLattice[T](using ordering: Ordering[Int])(using sm: Mirror.SumOf[T]): Lattice[T] =
-      val lattices: Tuple = summonAll[Tuple.Map[sm.MirroredElemTypes, Lattice]]
-      new Derivation.SumLattice[T](Derivation.MirrorOrdinal(sm, lattices, ordering))
+  inline def derived[T]: Lattice[T] = ${ LatticeMacro.derive[T] }
 
-  inline def productLattice[T <: Product](using pm: Mirror.ProductOf[T]): Lattice[T] = {
-    val lattices: Tuple = summonAll[Tuple.Map[pm.MirroredElemTypes, Lattice]]
-    new Derivation.ProductLattice[T](lattices, pm, valueOf[pm.MirroredLabel])
-  }
+  /** Sum lattice with a custom [[Ordering]] of the ordinals, see [[derived]] for the default. */
+  inline def sumLattice[T](using ordering: Ordering[Int]): Lattice[T] =
+    ${ LatticeMacro.deriveWithOrdering[T]('ordering) }
+
+  inline def productLattice[T <: Product]: Lattice[T] = ${ LatticeMacro.derive[T] }
 
   trait OrdinalLattices[T] {
     def compare(left: T, right: T): Int
@@ -173,12 +165,6 @@ object Lattice {
   }
 
   object Derivation {
-
-    case class MirrorOrdinal[T](sm: Mirror.SumOf[T], lattices: Tuple, ordering: Ordering[Int])
-        extends OrdinalLattices[T] {
-      def compare(left: T, right: T): Int       = ordering.compare(sm.ordinal(left), sm.ordinal(right))
-      override def lattice(elem: T): Lattice[T] = lattices.productElement(sm.ordinal(elem)).asInstanceOf[Lattice[T]]
-    }
 
     class SumLattice[T](ol: OrdinalLattices[T]) extends Lattice[T] {
 
@@ -194,26 +180,5 @@ object Lattice {
             case other => other < 0
     }
 
-    class ProductLattice[T <: Product](
-        lattices: Tuple,
-        pm: Mirror.ProductOf[T],
-        label: String
-    ) extends Lattice[T] {
-
-      override def toString: String = s"ProductLattice[${label}]"
-
-      private def lat(i: Int): Lattice[Any] = lattices.productElement(i).asInstanceOf[Lattice[Any]]
-
-      override def merge(left: T, right: T): T =
-        pm.fromProduct(new Product {
-          def canEqual(that: Any): Boolean = false
-          def productArity: Int            = lattices.productArity
-          def productElement(i: Int): Any  = lat(i).merge(left.productElement(i), right.productElement(i))
-        })
-
-      override def subsumption(left: T, right: T): Boolean = Range(0, lattices.productArity).forall { i =>
-        lat(i).subsumption(left.productElement(i), right.productElement(i))
-      }
-    }
   }
 }

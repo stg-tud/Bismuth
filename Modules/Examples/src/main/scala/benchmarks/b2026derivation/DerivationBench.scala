@@ -13,8 +13,8 @@ import scala.deriving.Mirror
   *  - `Mono*`: monomorphic classes, `derives` yields cached instances (`lazy val`).
   *  - `Poly*`: generic classes, `derives` yields `given def`s, every summon re-derives the whole instance tree.
   *
-  * Only the roots (`*Book`, and `MonoMeta` for the single level comparison) have `derives Bottom`, nested types are
-  * derived inline by the macro (one shared value per type).
+  * Only the roots (`*Book`, and `MonoMeta` for the single level comparison) derive `Bottom` and `Lattice`, nested
+  * types are derived inline by the macros (one shared value / method per type).
   *  - `cached*`: the poly instances bound once to a `val` at the use site.
   *  - `Hand*`: hand written instances for `Meta`, as a baseline for the derived ones.
   */
@@ -39,10 +39,9 @@ object DerivationBench {
       paragraphs: ReplicatedList[String],
       likes: GrowOnlyCounter,
       status: LastWriterWins[String],
-  ) derives Lattice
+  )
 
   case class MonoChapter(meta: MonoMeta, intro: MonoSection, body: MonoSection, outro: MonoSection)
-      derives Lattice
 
   case class MonoBook(
       meta: MonoMeta,
@@ -60,17 +59,16 @@ object DerivationBench {
       tags: ReplicatedSet[A],
       views: GrowOnlyCounter,
       owner: MultiVersionRegister[A],
-  ) derives Lattice
+  )
 
   case class PolySection[A](
       meta: PolyMeta[A],
       paragraphs: ReplicatedList[A],
       likes: GrowOnlyCounter,
       status: LastWriterWins[A],
-  ) derives Lattice
+  )
 
   case class PolyChapter[A](meta: PolyMeta[A], intro: PolySection[A], body: PolySection[A], outro: PolySection[A])
-      derives Lattice
 
   case class PolyBook[A](
       meta: PolyMeta[A],
@@ -117,6 +115,26 @@ object DerivationBench {
       owner: MultiVersionRegister[A],
   )
   object PolyMirrorMeta { given [A: Bottom]: Bottom[PolyMirrorMeta[A]] = MirrorBottom.derived }
+
+  /** previous, Mirror based Lattice derivation */
+  object MirrorLattice {
+    inline def derived[T <: Product](using pm: Mirror.ProductOf[T]): Lattice[T] =
+      ProductLattice[T](summonAll[Tuple.Map[pm.MirroredElemTypes, Lattice]], pm)
+
+    class ProductLattice[T <: Product](lattices: Tuple, pm: Mirror.ProductOf[T]) extends Lattice[T] {
+      private def lat(i: Int): Lattice[Any] = lattices.productElement(i).asInstanceOf[Lattice[Any]]
+      override def merge(left: T, right: T): T =
+        pm.fromProduct(new Product {
+          def canEqual(that: Any): Boolean = false
+          def productArity: Int            = lattices.productArity
+          def productElement(i: Int): Any  = lat(i).merge(left.productElement(i), right.productElement(i))
+        })
+      override def subsumption(left: T, right: T): Boolean = Range(0, lattices.productArity).forall { i =>
+        lat(i).subsumption(left.productElement(i), right.productElement(i))
+      }
+    }
+  }
+  object MirrorMetaLattice { given Lattice[MirrorMeta] = MirrorLattice.derived }
 
   // ----- hand written baseline (one level) -----
 
@@ -182,6 +200,7 @@ class DerivationBench {
   var monoMetaV: MonoMeta         = scala.compiletime.uninitialized
   var monoMetaD: MonoMeta         = scala.compiletime.uninitialized
   var mirrorMetaD: MirrorMeta     = scala.compiletime.uninitialized
+  var mirrorMetaV: MirrorMeta     = scala.compiletime.uninitialized
   var handMetaV: HandMeta         = scala.compiletime.uninitialized
   var handMetaD: HandMeta         = scala.compiletime.uninitialized
 
@@ -228,6 +247,7 @@ class DerivationBench {
     monoMetaV = monoMeta("meta")
     monoMetaD = Bottom[MonoMeta].empty.copy(views = GrowOnlyCounter.zero.inc())
     handMetaV = HandMeta(monoMetaV.title, monoMetaV.description, monoMetaV.tags, monoMetaV.views, monoMetaV.owner)
+    mirrorMetaV = MirrorMeta(monoMetaV.title, monoMetaV.description, monoMetaV.tags, monoMetaV.views, monoMetaV.owner)
     mirrorMetaD = Bottom[MirrorMeta].empty.copy(views = GrowOnlyCounter.zero.inc())
     handMetaD = Bottom[HandMeta].empty.copy(views = GrowOnlyCounter.zero.inc())
   }
@@ -272,6 +292,10 @@ class DerivationBench {
   @Benchmark def isEmptyMetaDerived(): Boolean           = Bottom[MonoMeta].isEmpty(monoMetaD)
   @Benchmark def isEmptyMetaHand(): Boolean              = Bottom[HandMeta].isEmpty(handMetaD)
   @Benchmark def mergeMetaDerived(): MonoMeta            = summon[Lattice[MonoMeta]].merge(monoMetaV, monoMetaD)
+  @Benchmark def mergeMetaMirror(): MirrorMeta =
+    MirrorMetaLattice.given_Lattice_MirrorMeta.merge(mirrorMetaV, mirrorMetaD)
+  @Benchmark def subsumptionMetaMirror(): Boolean =
+    MirrorMetaLattice.given_Lattice_MirrorMeta.subsumption(mirrorMetaD, mirrorMetaV)
   @Benchmark def mergeMetaHand(): HandMeta               = summon[Lattice[HandMeta]].merge(handMetaV, handMetaD)
   @Benchmark def subsumptionMetaDerived(): Boolean       = summon[Lattice[MonoMeta]].subsumption(monoMetaD, monoMetaV)
   @Benchmark def subsumptionMetaHand(): Boolean          = summon[Lattice[HandMeta]].subsumption(handMetaD, handMetaV)

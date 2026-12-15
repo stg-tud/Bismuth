@@ -49,6 +49,9 @@ object Permits {
           PermitsDerivation.SumTypePermits[T](sumMirror, bottom, elementNames.toArray, elementPermits)
   }
 
+  /** used by the (mirror based) derivations below */
+  private given Bottom[Dots] = Bottom.derived
+
   val terminalDotsPermits: Permits[Dots] = PermitsDerivation.TerminalPermits[Dots]()
 
   class DotsPermitsDeep extends Permits[Dots] {

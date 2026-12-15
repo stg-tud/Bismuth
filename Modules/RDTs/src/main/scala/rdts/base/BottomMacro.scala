@@ -50,6 +50,11 @@ object BottomMacro {
     def singletonRef(tpe: TypeRepr): Term =
       Ref(if tpe.termSymbol.flags.is(Flags.Enum) then tpe.termSymbol else tpe.typeSymbol.companionModule)
 
+    /** A private constructor is accessible inside the class or its companion. */
+    def insideClassOrCompanion(cls: Symbol): Boolean =
+        val outer = Iterator.iterate(owner)(_.owner).takeWhile(!_.isNoSymbol).toList
+        outer.contains(cls) || outer.contains(cls.companionModule.moduleClass)
+
     def isCaseClass(tpe: TypeRepr): Boolean = tpe.classSymbol.exists: cls =>
         cls.flags.is(Flags.Case) && !cls.flags.is(Flags.Module) && !cls.flags.is(Flags.Abstract)
 
@@ -124,8 +129,8 @@ object BottomMacro {
     def deriveProduct(tpe: TypeRepr): Entry = {
       val cls  = tpe.classSymbol.get
       val ctor = cls.primaryConstructor
-      if ctor.flags.is(Flags.Private) || ctor.flags.is(Flags.Protected) then
-          fail(s"the constructor of ${tpe.show} is not accessible")
+      if (ctor.flags.is(Flags.Private) || ctor.flags.is(Flags.Protected)) && !insideClassOrCompanion(cls) then
+          fail(s"the constructor of ${tpe.show} is not accessible here, derive the instance in its companion")
       if ctor.paramSymss.count(ps => ps.forall(!_.isTypeParam)) != 1 then
           fail(s"${tpe.show} has more than one parameter list")
 

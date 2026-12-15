@@ -46,6 +46,9 @@ object Filter {
           )
   }
 
+  /** used by the (mirror based) derivations below */
+  private given Bottom[Dots] = Bottom.derived
+
   val terminalDotsFilter: Filter[Dots] = TerminalFilter[Dots]()
 
   val dotsFilterDeep: Filter[Dots] = new DotsPermitsDeep with Filter[Dots] {

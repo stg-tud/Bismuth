@@ -1,7 +1,5 @@
 package rdts.base
 
-import rdts.time.Dots
-
 import scala.collection.immutable.Queue
 import scala.compiletime.summonAll
 import scala.deriving.Mirror
@@ -56,12 +54,8 @@ object Bottom {
 
   }
 
-  given dots: Bottom[Dots] = Bottom.derived
-
-  given pairBottom[A: Bottom, B: Bottom]: Bottom[(A, B)] = Bottom.derived
-
   /** Derives the bottom of a case class, singleton, or sum type at compile time, see [[BottomMacro]]. */
-  inline def derived[T](using m: Mirror.Of[T]): Bottom[T] = ${ BottomMacro.derive[T] }
+  inline def derived[T]: Bottom[T] = ${ BottomMacro.derive[T] }
 
   // Assumes that structural equality of Bottom.empty is valid for all factors of product
   inline def deriveStructural[T](using pm: Mirror.ProductOf[T]): Bottom[T] =

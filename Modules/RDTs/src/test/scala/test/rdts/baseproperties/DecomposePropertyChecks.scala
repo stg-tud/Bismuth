@@ -8,6 +8,9 @@ import test.rdts.DataGenerator.ReplicatedListGen.given
 import test.rdts.DataGenerator.{*, given}
 import test.rdts.isGithubCi
 
+// the tuple checks need a bottom (found via BottomOpt), there is no general pair bottom in the library
+given tuple2Bottom[A: Bottom, B: Bottom]: Bottom[(A, B)] = Bottom.derived
+
 class EnableWinsFlagDecomposeChecks  extends DecomposePropertyChecks[EnableWinsFlag]
 class ConMultiVersionDecomposeChecks extends DecomposePropertyChecks[MultiVersionRegister[Int]]
 class GrowOnlyCounterDecomposeChecks extends DecomposePropertyChecks[GrowOnlyCounter]

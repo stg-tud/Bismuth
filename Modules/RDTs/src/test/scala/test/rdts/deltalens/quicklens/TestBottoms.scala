@@ -19,4 +19,5 @@ given arrayBottom[A: ClassTag]: Bottom[Array[A]]  = Bottom.provide(Array.empty[A
 
 given eitherBottom[L: Bottom, R]: Bottom[Either[L, R]] = Bottom.provide(Left(Bottom.empty[L]))
 
+given tuple2Bottom[A: Bottom, B: Bottom]: Bottom[(A, B)]                       = Bottom.derived
 given tuple4Bottom[A: Bottom, B: Bottom, C: Bottom, D: Bottom]: Bottom[(A, B, C, D)] = Bottom.derived

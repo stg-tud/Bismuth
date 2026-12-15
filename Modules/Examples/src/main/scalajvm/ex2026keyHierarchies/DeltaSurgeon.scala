@@ -162,6 +162,7 @@ object DeltaSurgeon {
 
   given dotsDeltaSurgeon: DeltaSurgeon[Dots] =
       given dotsCodec: JsonValueCodec[Dots] = JsonCodecMaker.make(CodecMakerConfig.withMapAsArray(true))
+      given Bottom[Dots]                    = Bottom.derived
       ofTerminalValue[Dots]
 
   given optionSurgeon[T: {Bottom, DeltaSurgeon}]: DeltaSurgeon[Option[T]] = {
