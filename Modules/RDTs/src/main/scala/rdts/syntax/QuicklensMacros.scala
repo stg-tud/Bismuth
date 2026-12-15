@@ -446,7 +446,18 @@ object QuicklensMacros {
         )
         val closure = Closure(Ref(defdefSymbol), None)
         val block   = Block(List(defdefStatements), closure)
-        Apply(fun, List(objTerm, block) ++ f.args.map(_.changeOwner(owner)))
+        val applied = Apply(fun, List(objTerm, block) ++ f.args.map(_.changeOwner(owner)))
+        // Operations that fill untouched positions with bottom (e.g., `at` on sequences) take the element bottom as a
+        // second (using) parameter list.
+        val termClauses = fMethod.paramSymss.filterNot(_.headOption.exists(_.isType))
+        if termClauses.sizeIs <= 1 then applied
+        else
+            f.typeTree.tpe.asType match
+                case '[t] =>
+                  val bottom = Expr.summon[Bottom[t]].getOrElse(
+                    report.errorAndAbort(s"Could not find implicit for type ${Type.show[Bottom[t]]}")
+                  )
+                  Apply(applied, List(bottom.asTerm))
 
     def accumulateToCopy(
         owner: Symbol,

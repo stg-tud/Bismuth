@@ -130,10 +130,16 @@ object deltalens {
       PathLazyModify[T, V]((t, vv) => self.doModify(t, u => f2.doModify(u, vv)))
   }
 
+  /** Traversal of all elements (`each`) or the elements matching a condition (`eachWhere`).
+    *
+    * Sequences are treated as positional structures (see `Lattice.iterableLattice`): untouched positions are filled with
+    * the bottom of the element type.
+    */
   trait QuicklensFunctor[F[_]] {
     def map[A](fa: F[A], f: A => A): F[A]
-    def each[A](fa: F[A], f: A => A): F[A]                          = map(fa, f)
-    def eachWhere[A](fa: F[A], f: A => A, cond: A => Boolean): F[A] = map(fa, x => if cond(x) then f(x) else x)
+    def each[A](fa: F[A], f: A => A): F[A] = map(fa, f)
+    def eachWhere[A](fa: F[A], f: A => A, cond: A => Boolean)(using bottom: Bottom[A]): F[A] =
+      map(fa, x => if cond(x) then f(x) else bottom.empty)
   }
 
   object QuicklensFunctor {
@@ -143,6 +149,8 @@ object deltalens {
 
     given QuicklensFunctor[Option] with {
       def map[A](fa: Option[A], f: A => A): Option[A] = fa.map(f)
+      override def eachWhere[A](fa: Option[A], f: A => A, cond: A => Boolean)(using Bottom[A]): Option[A] =
+        fa.filter(cond).map(f)
     }
 
     given QuicklensFunctor[Array] with {
@@ -161,39 +169,45 @@ object deltalens {
       }
 
       /** Only the matching entries are part of the delta. */
-      override def eachWhere[A](fa: M[A], f: A => A, cond: A => Boolean): M[A] =
+      override def eachWhere[A](fa: M[A], f: A => A, cond: A => Boolean)(using Bottom[A]): M[A] =
         map(fa.filter((_, v) => cond(v)).asInstanceOf[M[A]], f)
     }
   }
 
+  /** Navigation to a single element. The delta only contains the navigated element: maps drop the other entries,
+    * sequences fill the positions before the element with the bottom of the element type and drop the positions after.
+    * `atOrElse` on sequences places the modified default at the given index, even beyond the current end.
+    */
   trait QuicklensIndexedFunctor[F[_], -I] {
-    def at[A](fa: F[A], f: A => A, idx: I): F[A]
-    def atOrElse[A](fa: F[A], f: A => A, idx: I, default: => A): F[A]
-    def index[A](fa: F[A], f: A => A, idx: I): F[A]
+    def at[A](fa: F[A], f: A => A, idx: I)(using Bottom[A]): F[A]
+    def atOrElse[A](fa: F[A], f: A => A, idx: I, default: => A)(using Bottom[A]): F[A]
+    def index[A](fa: F[A], f: A => A, idx: I)(using Bottom[A]): F[A]
   }
 
   object QuicklensIndexedFunctor {
     given [S <: ([V] =>> Seq[V])]: QuicklensIndexedFunctor[S, Int] with {
-      def at[A](fa: S[A], f: A => A, idx: Int): S[A] =
-        fa.updated(idx, f(fa(idx))).asInstanceOf[S[A]]
-      def atOrElse[A](fa: S[A], f: A => A, idx: Int, default: => A): S[A] =
-        if fa.isDefinedAt(idx) then fa.updated(idx, f(fa(idx))).asInstanceOf[S[A]]
-        else (fa :+ f(default)).asInstanceOf[S[A]]
-      def index[A](fa: S[A], f: A => A, idx: Int): S[A] =
-        if fa.isDefinedAt(idx) then fa.updated(idx, f(fa(idx))).asInstanceOf[S[A]] else fa
+      private def single[A](fa: S[A], idx: Int, value: A)(using bottom: Bottom[A]): S[A] =
+          if idx < 0 then throw IndexOutOfBoundsException(idx)
+          (fa.iterableFactory.fill(idx)(bottom.empty) :+ value).asInstanceOf[S[A]]
+      def at[A](fa: S[A], f: A => A, idx: Int)(using Bottom[A]): S[A] =
+        single(fa, idx, f(fa(idx)))
+      def atOrElse[A](fa: S[A], f: A => A, idx: Int, default: => A)(using Bottom[A]): S[A] =
+        single(fa, idx, f(if fa.isDefinedAt(idx) then fa(idx) else default))
+      def index[A](fa: S[A], f: A => A, idx: Int)(using Bottom[A]): S[A] =
+        if fa.isDefinedAt(idx) then single(fa, idx, f(fa(idx))) else fa.iterableFactory.empty.asInstanceOf[S[A]]
     }
 
     given QuicklensIndexedFunctor[Array, Int] with {
-      def at[A](fa: Array[A], f: A => A, idx: Int): Array[A] =
+      private def single[A](fa: Array[A], idx: Int, value: A)(using bottom: Bottom[A]): Array[A] =
+          if idx < 0 then throw IndexOutOfBoundsException(idx)
           given aClassTag: ClassTag[A] = fa.elemTag.asInstanceOf[ClassTag[A]]
-          fa.updated(idx, f(fa(idx)))
-      def atOrElse[A](fa: Array[A], f: A => A, idx: Int, default: => A): Array[A] =
-          given aClassTag: ClassTag[A] = fa.elemTag.asInstanceOf[ClassTag[A]]
-          if fa.isDefinedAt(idx) then fa.updated(idx, f(fa(idx)))
-          else fa :+ f(default)
-      def index[A](fa: Array[A], f: A => A, idx: Int): Array[A] =
-          given aClassTag: ClassTag[A] = fa.elemTag.asInstanceOf[ClassTag[A]]
-          if fa.isDefinedAt(idx) then fa.updated(idx, f(fa(idx))) else fa
+          Array.fill(idx)(bottom.empty) :+ value
+      def at[A](fa: Array[A], f: A => A, idx: Int)(using Bottom[A]): Array[A] =
+        single(fa, idx, f(fa(idx)))
+      def atOrElse[A](fa: Array[A], f: A => A, idx: Int, default: => A)(using Bottom[A]): Array[A] =
+        single(fa, idx, f(if fa.isDefinedAt(idx) then fa(idx) else default))
+      def index[A](fa: Array[A], f: A => A, idx: Int)(using Bottom[A]): Array[A] =
+        if fa.isDefinedAt(idx) then single(fa, idx, f(fa(idx))) else fa.take(0)
     }
 
     /** Only the navigated entry is part of the delta, untouched entries are dropped. Starts from `fa.empty` to keep
@@ -201,11 +215,11 @@ object deltalens {
       */
     given [K, M <: ([V] =>> Map[K, V])]: QuicklensIndexedFunctor[M, K] with {
       private def single[A](fa: M[A], idx: K, value: A): M[A] = fa.empty.updated(idx, value).asInstanceOf[M[A]]
-      def at[A](fa: M[A], f: A => A, idx: K): M[A] =
+      def at[A](fa: M[A], f: A => A, idx: K)(using Bottom[A]): M[A] =
         single(fa, idx, f(fa(idx)))
-      def atOrElse[A](fa: M[A], f: A => A, idx: K, default: => A): M[A] =
+      def atOrElse[A](fa: M[A], f: A => A, idx: K, default: => A)(using Bottom[A]): M[A] =
         single(fa, idx, f(fa.applyOrElse(idx, _ => default)))
-      def index[A](fa: M[A], f: A => A, idx: K): M[A] =
+      def index[A](fa: M[A], f: A => A, idx: K)(using Bottom[A]): M[A] =
         if fa.isDefinedAt(idx) then single(fa, idx, f(fa(idx))) else fa.empty.asInstanceOf[M[A]]
     }
   }

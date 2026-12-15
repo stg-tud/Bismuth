@@ -70,7 +70,8 @@ object TestData {
 
   val y1: Y1       = Y1(Y2(List(Y3(Some(Y4("d1"))), Y3(Some(Y4("d2"))), Y3(None))))
   val y1dup: Y1    = Y1(Y2(List(Y3(Some(Y4("d1d1"))), Y3(Some(Y4("d2d2"))), Y3(None))))
-  val y1at1dup: Y1 = Y1(Y2(List(Y3(Some(Y4("d1"))), Y3(Some(Y4("d2d2"))), Y3(None))))
+  // sequence deltas: positions before the navigated one are bottom, positions after it are dropped
+  val y1at1dup: Y1 = Y1(Y2(List(Y3(None), Y3(Some(Y4("d2d2"))))))
 
   case class Z1(name: Option[String]) derives Bottom
   val z1: Z1    = Z1(Some("data"))
@@ -78,14 +79,13 @@ object TestData {
 
   val l1: List[A3] =
     List(A3(A4(A5("d1"))), A3(A4(A5("d2"))), A3(A4(A5("d3"))), A3(A4(A5("d4"))))
-  val l1at2dup: List[A3]  = List(A3(A4(A5("d1"))), A3(A4(A5("d2"))), A3(A4(A5("d3d3"))), A3(A4(A5("d4"))))
+  val bottomA3: A3        = A3(A4(A5("")))
+  val l1at2dup: List[A3]  = List(bottomA3, bottomA3, A3(A4(A5("d3d3"))))
   val ll1: List[List[A5]] = List(List(A5("d1"), A5("d2")), List(A5("d3"), A5("d4"), A5("d5")), List(A5("d6"), A5("d7")))
-  val ll1at2at1dup: List[List[A5]] =
-    List(List(A5("d1"), A5("d2")), List(A5("d3"), A5("d4"), A5("d5")), List(A5("d6"), A5("d7d7")))
-  val ll1at2eachdup: List[List[A5]] =
-    List(List(A5("d1"), A5("d2")), List(A5("d3"), A5("d4"), A5("d5")), List(A5("d6d6"), A5("d7d7")))
+  val ll1at2at1dup: List[List[A5]]  = List(Nil, Nil, List(A5(""), A5("d7d7")))
+  val ll1at2eachdup: List[List[A5]] = List(Nil, Nil, List(A5("d6d6"), A5("d7d7")))
   val ll1eachat1dup: List[List[A5]] =
-    List(List(A5("d1"), A5("d2d2")), List(A5("d3"), A5("d4d4"), A5("d5")), List(A5("d6"), A5("d7d7")))
+    List(List(A5(""), A5("d2d2")), List(A5(""), A5("d4d4")), List(A5(""), A5("d7d7")))
 
   val s1: Seq[A3]       = l1
   val ss1: Seq[Seq[A5]] = ll1

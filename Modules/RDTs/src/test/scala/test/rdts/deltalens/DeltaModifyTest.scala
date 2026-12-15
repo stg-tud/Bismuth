@@ -85,24 +85,24 @@ class DeltaModifyTest extends munit.FunSuite {
     assertEquals(delta, WithMiddle(Some("MARIE"), 42))
   }
 
-  test("at an index of a list targets only that element, keeping others intact") {
+  test("at an index of a list targets only that element, positions before it are bottom") {
     val delta = team.deltaModify(_.members.at(1).name).using(_.toUpperCase)
 
-    // Element 0 is not navigated, so it stays as the *original* value (not a delta).
+    // Element 0 is not navigated, so its position is bottom.
     // Element 1 becomes a delta with its untouched fields blanked out.
     assertEquals(
       delta,
       Team(
         "BOTTOM",
         List(
-          alice,
+          Person("BOTTOM", 42, Address("BOTTOM", 42)),
           Person("BOB", 42, Address("BOTTOM", 42))
         )
       )
     )
   }
 
-  test("index over a list targets only that element where present, keeping others intact") {
+  test("index over a list targets only that element where present, positions before it are bottom") {
     val delta = team.deltaModify(_.members.index(1).name).using(_.toUpperCase)
 
     assertEquals(
@@ -110,21 +110,25 @@ class DeltaModifyTest extends munit.FunSuite {
       Team(
         "BOTTOM",
         List(
-          alice,
+          Person("BOTTOM", 42, Address("BOTTOM", 42)),
           Person("BOB", 42, Address("BOTTOM", 42))
         )
       )
     )
+
+    // a missing index modifies nothing, so the list is empty (bottom)
+    assertEquals(team.deltaModify(_.members.index(5).name).using(_.toUpperCase), Team("BOTTOM", Nil))
   }
 
-  test("atOrElse appends a default delta when the index is missing") {
+  test("atOrElse places a default delta at the index when it is missing") {
     val delta = team.deltaModify(_.members.atOrElse(5, missing).name).using(_.toUpperCase)
 
+    val bottomPerson = Person("BOTTOM", 42, Address("BOTTOM", 42))
     assertEquals(
       delta,
       Team(
         "BOTTOM",
-        List(alice, bob, Person("MISSING", 42, Address("BOTTOM", 42)))
+        List.fill(5)(bottomPerson) :+ Person("MISSING", 42, Address("BOTTOM", 42))
       )
     )
   }
@@ -240,7 +244,7 @@ class DeltaModifyTest extends munit.FunSuite {
     )
   }
 
-  test("eachWhere only transforms matching elements, others keep their original value") {
+  test("eachWhere only transforms matching elements, the positions of others are bottom") {
     val delta = team.deltaModify(_.members.eachWhere(_.age > 27).name).using(_.toUpperCase)
 
     assertEquals(
@@ -249,7 +253,7 @@ class DeltaModifyTest extends munit.FunSuite {
         "BOTTOM",
         List(
           Person("ALICE", 42, Address("BOTTOM", 42)),
-          bob // age 25 does not match the predicate, so it is left as the original value
+          Person("BOTTOM", 42, Address("BOTTOM", 42)) // bob (age 25) does not match the predicate
         )
       )
     )

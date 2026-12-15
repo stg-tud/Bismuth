@@ -9,10 +9,11 @@ class ModifyArrayAtOrElseTest extends munit.FunSuite {
     assert(deepEquals(deltaModify(ar1)(_.atOrElse(2, A3(A4(A5("default")))).a4.a5.name).using(duplicate), l1at2dup))
   }
 
-  test("append the modified default for a missing index") {
+  test("place the modified default at a missing index") {
     assert(deepEquals(
       deltaModify(ar1)(_.atOrElse(10, A3(A4(A5("def")))).a4.a5.name).using(duplicate),
-      l1 :+ A3(A4(A5("defdef")))
+      // positions before the index (including the gap after the current end) are bottom
+      List.fill(10)(bottomA3) :+ A3(A4(A5("defdef")))
     ))
   }
 }

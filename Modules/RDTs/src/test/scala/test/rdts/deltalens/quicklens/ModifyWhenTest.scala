@@ -13,7 +13,7 @@ object ModifyWhenTestData {
   val olderDog: Animal = Dog(5)
 
   val cat: Animal      = Cat(List(3, 12, 13))
-  val olderCat: Animal = Cat(List(4, 12, 13))
+  val olderCat: Animal = Cat(List(4))
 
   val zoo: Zoo      = Zoo(List(dog, cat))
   val olderZoo: Zoo = Zoo(List(olderDog, olderCat))

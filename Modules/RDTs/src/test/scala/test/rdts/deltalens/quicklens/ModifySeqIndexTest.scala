@@ -23,7 +23,7 @@ class ModifySeqIndexTest extends munit.FunSuite {
     assertEquals(deltaModify(ss1)(_.each.index(1).name).using(duplicate), ll1eachat1dup)
   }
 
-  test("not modify if given index does not exist") {
-    assertEquals(deltaModify(s1)(_.index(10).a4.a5.name).using(duplicate), l1)
+  test("produce an empty sequence if given index does not exist") {
+    assertEquals(deltaModify(s1)(_.index(10).a4.a5.name).using(duplicate), Nil)
   }
 }

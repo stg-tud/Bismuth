@@ -2,6 +2,8 @@ package test.rdts.deltalens.quicklens
 
 import rdts.base.Bottom
 
+import scala.reflect.ClassTag
+
 // Bottom instances for the test data. Top-level givens in this package are visible to all tests without import.
 // They take precedence over instances in companion objects.
 
@@ -13,6 +15,7 @@ given Bottom[Boolean] = Bottom.provide(false)
 given listBottom[A]: Bottom[List[A]]             = Bottom.provide(Nil)
 given seqBottom[A]: Bottom[Seq[A]]               = Bottom.provide(Nil)
 given indexedSeqBottom[A]: Bottom[IndexedSeq[A]] = Bottom.provide(IndexedSeq.empty)
+given arrayBottom[A: ClassTag]: Bottom[Array[A]]  = Bottom.provide(Array.empty[A])
 
 given eitherBottom[L: Bottom, R]: Bottom[Either[L, R]] = Bottom.provide(Left(Bottom.empty[L]))
 

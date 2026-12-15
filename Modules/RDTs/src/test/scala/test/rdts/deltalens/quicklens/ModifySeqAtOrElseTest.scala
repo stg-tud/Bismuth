@@ -11,15 +11,16 @@ class ModifySeqAtOrElseTest extends munit.FunSuite {
     val items = List(Item("a"), Item("b"))
     assertEquals(
       deltaModify(items)(_.atOrElse(1, Item("default")).name).using(_.toUpperCase),
-      List(Item("a"), Item("B"))
+      List(Item(""), Item("B"))
     )
   }
 
-  test("use the default for a missing index instead of throwing") {
+  test("place the modified default at a missing index") {
     val items = List(Item("a"), Item("b"))
     assertEquals(
       deltaModify(items)(_.atOrElse(5, Item("default")).name).using(_.toUpperCase),
-      List(Item("a"), Item("b"), Item("DEFAULT"))
+      // positions before the index (including the gap after the current end) are bottom
+      List(Item(""), Item(""), Item(""), Item(""), Item(""), Item("DEFAULT"))
     )
   }
 
@@ -31,11 +32,10 @@ class ModifySeqAtOrElseTest extends munit.FunSuite {
     )
   }
 
-  test("append the modified default for a negative index") {
+  test("throw for a negative index") {
     val items = List(Item("a"), Item("b"))
-    assertEquals(
-      deltaModify(items)(_.atOrElse(-1, Item("default")).name).using(_.toUpperCase),
-      List(Item("a"), Item("b"), Item("DEFAULT"))
-    )
+    intercept[IndexOutOfBoundsException] {
+      deltaModify(items)(_.atOrElse(-1, Item("default")).name).using(_.toUpperCase)
+    }
   }
 }
