@@ -366,7 +366,7 @@ object QuicklensMacros {
           If(ifCond, ifThen, ifElse)
         }
       } else if isProduct(objSymbol) || isProductLike(objSymbol) then {
-        val bottom =
+        val bottomTerm =
           if !produceDelta
           then obj
           else
@@ -379,6 +379,8 @@ object QuicklensMacros {
                       }.empty
                     }.asTerm
 
+        // bind the bottom once, otherwise it is evaluated for the receiver and each `copy$default$N`
+        ValDef.let(owner, "bottom", bottomTerm) { bottom =>
         val argsMap: Map[String, Term] = fields.map { (field, trees) =>
           val fieldMethod = field match {
             case PathSymbol.Field(name) =>
@@ -405,6 +407,7 @@ object QuicklensMacros {
                     val argsWithObj        = List(extensionParameter.map(name => name.name -> bottom).toMap, argsMap)
                     callMethod(Ref(objCompanion), copy, argsWithObj)
                   case None => report.errorAndAbort(error)
+        }
       } else
           report.errorAndAbort(
             s"Unsupported source object: must be a case class, sealed trait or class with copy method, but got: $objSymbol of type ${objTpe.show} (${obj.show})"
