@@ -165,4 +165,14 @@ object Settings {
   // TLDR: enables the dom API when running on nodejs for the tests
   // val jsEnvDom = jsEnv := new org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv()
 
+  /** Sonatype credentials from `rt secret get <name>` (java properties: realm/host/user/password).
+    * Silently skipped if `rt` is unavailable or fails. */
+  def rtSecretCredentials(name: String) = credentials ++= scala.util.Try {
+    import scala.sys.process.*
+    val props = new java.util.Properties
+    props.load(new java.io.StringReader(Seq("rt", "secret", "get", name).!!))
+    require(props.containsKey("password"))
+    Credentials(props.getProperty("realm"), props.getProperty("host"), props.getProperty("user"), props.getProperty("password"))
+  }.toOption
+
 }

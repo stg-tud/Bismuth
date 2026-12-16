@@ -327,5 +327,6 @@ val publishSonatype = Def.settings(
   pomIncludeRepository := { _ => false },
   // change to sonatypePublishTo to not use the bundle feature
   publishTo         := localStaging.value,
-  publishMavenStyle := true
+  publishMavenStyle := true,
+  Settings.rtSecretCredentials("central.sonatype.com-credentials-stg-admin"),
 )
